@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "821416902634",
+    "project_id": "marketapp-ae5ba",
+    "storage_bucket": "marketapp-ae5ba.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821416902634:android:0cb2b71415757d5884bc93",
+        "android_client_info": {
+          "package_name": "com.example.market_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCCxtwjMEuKM_8W2SpbKHexvT3L0pi6QKc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

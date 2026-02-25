@@ -1,0 +1,638 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.8 e802775f",
+  "osm3s": {
+    "timestamp_osm_base": "2026-01-01T16:18:16Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+    {
+      "type": "node",
+      "id": 3806370677,
+      "lat": 38.3283537,
+      "lon": 38.2931987,
+      "tags": {
+        "addr:city": "Malatya",
+        "brand": "A101",
+        "brand:wikidata": "Q6034496",
+        "brand:wikipedia": "tr:A101",
+        "name": "A101",
+        "opening_hours": "Mo-Su 09:00-21:30",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3806370682,
+      "lat": 38.3334746,
+      "lon": 38.2841572,
+      "tags": {
+        "addr:city": "Malatya",
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "brand:wikipedia": "en:Bim (company)",
+        "name": "BİM",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3806370697,
+      "lat": 38.337334,
+      "lon": 38.2963851,
+      "tags": {
+        "addr:city": "Malatya",
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "brand:wikipedia": "en:Bim (company)",
+        "name": "BİM",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3806370706,
+      "lat": 38.3386555,
+      "lon": 38.288288,
+      "tags": {
+        "addr:city": "Malatya",
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "brand:wikipedia": "en:Bim (company)",
+        "name": "BİM",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4458305697,
+      "lat": 38.35212,
+      "lon": 38.327126,
+      "tags": {
+        "brand": "Şok",
+        "brand:wikidata": "Q19613992",
+        "brand:wikipedia": "tr:Şok (market)",
+        "name": "Şok",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4458346399,
+      "lat": 38.346492,
+      "lon": 38.3167051,
+      "tags": {
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "brand:wikipedia": "en:Bim (company)",
+        "name": "BİM",
+        "name:tr": "Bim",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4458354097,
+      "lat": 38.344006,
+      "lon": 38.3253351,
+      "tags": {
+        "addr:city": "Malatya",
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "brand:wikipedia": "en:Bim (company)",
+        "name": "BİM",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4690543891,
+      "lat": 38.3439194,
+      "lon": 38.324736,
+      "tags": {
+        "addr:city": "Malatya",
+        "brand": "A101",
+        "brand:wikidata": "Q6034496",
+        "brand:wikipedia": "tr:A101",
+        "name": "A101",
+        "opening_hours": "Mo-Su 09:00-21:30",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7094854368,
+      "lat": 38.3426499,
+      "lon": 38.3226085,
+      "tags": {
+        "brand": "A101",
+        "brand:wikidata": "Q6034496",
+        "name": "A101",
+        "opening_hours": "Mo-Su 09:00-21:30",
+        "shop": "supermarket",
+        "source": "gps"
+      }
+    },
+    {
+      "type": "node",
+      "id": 8145183600,
+      "lat": 38.3351659,
+      "lon": 38.3168204,
+      "tags": {
+        "brand": "A101",
+        "brand:wikidata": "Q6034496",
+        "brand:wikipedia": "tr:A101",
+        "name": "A101",
+        "opening_hours": "Mo-Su 09:00-21:30",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 8145188874,
+      "lat": 38.3353145,
+      "lon": 38.3172372,
+      "tags": {
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "brand:wikipedia": "en:Bim (company)",
+        "name": "BİM",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 9139917450,
+      "lat": 38.3256841,
+      "lon": 38.309151,
+      "tags": {
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "brand:wikipedia": "en:Bim (company)",
+        "name": "BİM",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 9139917453,
+      "lat": 38.3250533,
+      "lon": 38.3108758,
+      "tags": {
+        "brand": "Şok",
+        "brand:wikidata": "Q19613992",
+        "brand:wikipedia": "tr:Şok (market)",
+        "name": "Şok",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10705011574,
+      "lat": 38.3537001,
+      "lon": 38.3221793,
+      "tags": {
+        "addr:district": "Malatya",
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "check_date": "2023-02-12",
+        "fixme": "resurvey after recovery",
+        "name": "BİM",
+        "note": "Sarıcıoğlu Mah. Çevre Yolu",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "phone": "+902165640303",
+        "shop": "supermarket",
+        "source": "SafeGraph"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10708297196,
+      "lat": 38.350994,
+      "lon": 38.3128104,
+      "tags": {
+        "addr:district": "Malatya",
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "check_date": "2023-02-12",
+        "fixme": "resurvey after recovery",
+        "name": "BİM",
+        "note": "54-B Buhara Cad.",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "shop": "supermarket",
+        "source": "SafeGraph"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10708546528,
+      "lat": 38.3440796,
+      "lon": 38.3290619,
+      "tags": {
+        "addr:district": "Malatya",
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "check_date": "2023-02-12",
+        "fixme": "resurvey after recovery",
+        "name": "BİM",
+        "note": "Kernek Mah. İPek Cad. Ömer Ağa, Apt. No 21-A",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "shop": "supermarket",
+        "source": "SafeGraph"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10709116967,
+      "lat": 38.3489663,
+      "lon": 38.3074567,
+      "tags": {
+        "addr:district": "Malatya",
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "check_date": "2023-02-12",
+        "fixme": "resurvey after recovery",
+        "name": "BİM",
+        "note": "Çilesiz Mah.",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "phone": "+902165640303",
+        "shop": "supermarket",
+        "source": "SafeGraph"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10721637231,
+      "lat": 38.3481186,
+      "lon": 38.3132045,
+      "tags": {
+        "addr:district": "Malatya",
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "check_date": "2023-02-12",
+        "fixme": "resurvey after recovery",
+        "name": "BİM",
+        "note": "17 / 1 Sit C Blok",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "shop": "supermarket",
+        "source": "SafeGraph"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10770917338,
+      "lat": 38.3440481,
+      "lon": 38.3218601,
+      "tags": {
+        "addr:district": "Malatya",
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "check_date": "2023-02-12",
+        "fixme": "resurvey after recovery",
+        "name": "BİM",
+        "note": "5/A-B İStiklal Mah. Fuzuli Cad. Şeker Sok. No",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "shop": "supermarket",
+        "source": "SafeGraph"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10771744194,
+      "lat": 38.3508928,
+      "lon": 38.32611,
+      "tags": {
+        "addr:district": "Malatya",
+        "addr:street": "Seme Sokak",
+        "brand": "A101",
+        "brand:wikidata": "Q6034496",
+        "name": "A101",
+        "opening_hours": "Mo-Su 09:00-21:30",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10771788072,
+      "lat": 38.3516613,
+      "lon": 38.3345643,
+      "tags": {
+        "addr:city": "Malatya",
+        "addr:district": "Malatya",
+        "addr:street": "Mo: 8 Merkez",
+        "name": "A101",
+        "opening_hours": "Mo-Su 09:00-21:30",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10771797739,
+      "lat": 38.3484933,
+      "lon": 38.3344921,
+      "tags": {
+        "addr:district": "Malatya",
+        "addr:postcode": "44000",
+        "name": "A101",
+        "opening_hours": "Mo-Su 09:00-21:30",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10771808405,
+      "lat": 38.3493054,
+      "lon": 38.3369032,
+      "tags": {
+        "addr:city": "Malatya",
+        "addr:postcode": "44000",
+        "name": "A101",
+        "opening_hours": "Mo-Su 09:00-21:30",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10771811339,
+      "lat": 38.3452791,
+      "lon": 38.336273,
+      "tags": {
+        "addr:district": "Malatya",
+        "addr:postcode": "44320",
+        "brand": "A101",
+        "brand:wikidata": "Q6034496",
+        "name": "A101",
+        "opening_hours": "Mo-Su 09:00-21:30",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10771822054,
+      "lat": 38.3430255,
+      "lon": 38.3431738,
+      "tags": {
+        "brand": "Şok",
+        "brand:wikidata": "Q19613992",
+        "name": "Şok",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "operator": "kurumsal.sokmarket.com.tr",
+        "phone": "+905373604485",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10771830715,
+      "lat": 38.3491455,
+      "lon": 38.3239213,
+      "tags": {
+        "addr:district": "Malatya",
+        "addr:postcode": "44000",
+        "brand": "A101",
+        "brand:wikidata": "Q6034496",
+        "name": "A101",
+        "opening_hours": "Mo-Su 09:00-21:30",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10771836010,
+      "lat": 38.3559739,
+      "lon": 38.3083994,
+      "tags": {
+        "addr:city": "Malatya",
+        "addr:district": "Malatya Merkez",
+        "addr:housenumber": "Apt D. 69",
+        "addr:neighbourhood": "Özalper Mah",
+        "addr:street": "Turgut Özal1. Cad. Altınçağ",
+        "name": "A101",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "operator": "a101.com.tr",
+        "phone": "+904444101",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10771845859,
+      "lat": 38.35079,
+      "lon": 38.3152796,
+      "tags": {
+        "addr:city": "Battalgazi/Malatya",
+        "addr:neighbourhood": "Dabakhane",
+        "addr:postcode": "44100",
+        "addr:street": "Sobacılar",
+        "brand": "A101",
+        "brand:wikidata": "Q6034496",
+        "name": "A101",
+        "opening_hours": "Mo-Su 09:00-21:30",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10771850359,
+      "lat": 38.3429893,
+      "lon": 38.3428287,
+      "tags": {
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "name": "BİM",
+        "opening_hours": "Mo-Su 07:00-20:00",
+        "operator": "BİM Birleşik Mağazalar A.Ş.",
+        "phone": "+908502544444",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10771869916,
+      "lat": 38.3494983,
+      "lon": 38.3461823,
+      "tags": {
+        "name": "M Migros",
+        "opening_hours": "Mo-Su 09:00-20:00",
+        "operator": "migros.com.tr",
+        "phone": "+908505022518",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10804149730,
+      "lat": 38.3593752,
+      "lon": 38.3300586,
+      "tags": {
+        "addr:district": "Malatya",
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "check_date": "2023-02-12",
+        "fixme": "resurvey after recovery",
+        "name": "BİM",
+        "note": "6A İLyas Mah. Yeniyol Cad.",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "shop": "supermarket",
+        "source": "SafeGraph"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10804472761,
+      "lat": 38.3594685,
+      "lon": 38.3433619,
+      "tags": {
+        "addr:district": "Malatya",
+        "brand": "BİM",
+        "brand:wikidata": "Q1022075",
+        "check_date": "2023-02-12",
+        "fixme": "resurvey after recovery",
+        "name": "BİM",
+        "note": "No 69/A-B Göztepe Mahallesi Fevzi Çakmak Cad.",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "shop": "supermarket",
+        "source": "SafeGraph"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12681182201,
+      "lat": 38.3505755,
+      "lon": 38.2981233,
+      "tags": {
+        "name": "BİM",
+        "shop": "grocery"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12681493801,
+      "lat": 38.4153688,
+      "lon": 38.2012019,
+      "tags": {
+        "brand": "A101",
+        "brand:wikidata": "Q6034496",
+        "name": "A101",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12684766201,
+      "lat": 38.3260127,
+      "lon": 38.2713725,
+      "tags": {
+        "name": "BİM",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12684772603,
+      "lat": 38.3275419,
+      "lon": 38.2710608,
+      "tags": {
+        "name": "Migros",
+        "shop": "grocery"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12684798301,
+      "lat": 38.3259493,
+      "lon": 38.2719727,
+      "tags": {
+        "name": "A101",
+        "shop": "grocery"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12684856103,
+      "lat": 38.3300809,
+      "lon": 38.2742463,
+      "tags": {
+        "name": "ŞOK",
+        "shop": "grocery"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12684895902,
+      "lat": 38.328854,
+      "lon": 38.2730339,
+      "tags": {
+        "name": "A101",
+        "shop": "grocery"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12684901401,
+      "lat": 38.3288794,
+      "lon": 38.2730815,
+      "tags": {
+        "name": "BİM",
+        "shop": "grocery"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12685192402,
+      "lat": 38.3312915,
+      "lon": 38.2780129,
+      "tags": {
+        "name": "Migros",
+        "shop": "grocery"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13109292901,
+      "lat": 38.3352931,
+      "lon": 38.2665759,
+      "tags": {
+        "brand": "A101",
+        "brand:wikidata": "Q6034496",
+        "name": "A101",
+        "opening_hours": "Mo-Su 09:00-21:00",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "way",
+      "id": 297031329,
+      "center": {
+        "lat": 38.3467883,
+        "lon": 38.285195
+      },
+      "nodes": [
+        3008704081,
+        3008704089,
+        3008704082,
+        3008704083,
+        3008704084,
+        3008704085,
+        3008704086,
+        3008704087,
+        3008704088,
+        3008704081
+      ],
+      "tags": {
+        "brand": "Migros",
+        "brand:wikidata": "Q1754510",
+        "building": "yes",
+        "name": "Migros",
+        "shop": "supermarket"
+      }
+    }
+  ]
+}
