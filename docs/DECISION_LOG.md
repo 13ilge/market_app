@@ -15,7 +15,8 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | ADR-006 | 2026-12-30 | #002b arka plan servisi oturum yaşam döngüsü: `authStateChanges` + `sessionEpoch` + abonelik iptali; `loadCommunityIds` `take(30)` sadeleştirmesi | Neon | REVİZYONLU ONAY (hibrit sıra: #002b → #005a) | Kullanıcı sonradan giriş yaptığında takip otomatik başlar; hesap değişiminde eski kullanıcı verisi sızmaz; >30 grupta `items` sorgusu gerçekten parçalanır | Uygulandı |
 | ADR-007 | 2026-12-30 | #005a Faz-1 uyumlu (non-breaking) Firestore kuralları + Faz-2 (#005b) hedef sözleşmesi; 3 bileşik index, `firebase.json`, `docs/FIRESTORE_SCHEMA.md` | Neon | REVİZYONLU ONAY | Mevcut rastgele ID'li `community_members` ve `join_code` sorgusu nedeniyle katı kurallar bugün uygulamayı kırar; Faz-1 kritik açıkları kapatır, Faz-2 repository geçişiyle gelir | Uygulandı, kabul (mini düzeltme ile kapatıldı) |
 | ADR-008 | 2026-12-30 | #005 kapanış düzeltmeleri: `isValidUserProfile` null alan kabulü + smoke 21. senaryo; `applyAuthUser` epoch'un await öncesi sabitlenmesi + `authSub` iptali | Neon | KOŞULLU KABUL sonrası zorunlu mini düzeltme | `profile_screen` `name: null` yazabildiği için kural deploy'da fotoğraf yüklemeyi kırardı; art arda auth geçişinde eski oturum listener'ı sızabilirdi | Uygulandı, push edildi |
-| ADR-009 | 2026-12-30 | #005b-1 Repository katmanı (features + providers, services hariç), Riverpod `StreamProvider.autoDispose(.family)`, `userProvider` canlı akış + `photoBytes`, `_deleteCommunity` sırası (`items → community_members → communities`), `AuthScreen` `FirebaseException` | Neon | REVİZYONLU ONAY | UI/provider'lardan doğrudan Firestore erişimi kalkar; test edilebilirlik artar; topluluk silme yarıda kalırsa yetim belge riski azalır; `userProvider` tek canlı veri kaynağı olur | Uygulandı (teslim) |
+| ADR-009 | 2026-12-30 | #005b-1 Repository katmanı (features + providers, services hariç), Riverpod `StreamProvider.autoDispose(.family)`, `userProvider` canlı akış + `photoBytes`, `_deleteCommunity` sırası (`items → community_members → communities`), `AuthScreen` `FirebaseException` | Neon | REVİZYONLU ONAY | UI/provider'lardan doğrudan Firestore erişimi kalkar; test edilebilirlik artar; topluluk silme yarıda kalırsa yetim belge riski azalır; `userProvider` tek canlı veri kaynağı olur | Uygulandı, KABUL EDİLDİ |
+| ADR-010 | 2026-12-30 | #005b-2 Faz-2 katı kurallar: deterministik `community_members/{cid}_{uid}`, `join_codes/{code}`, `exists()` üyelik izolasyonu, atomik `WriteBatch` topluluk kurulumu, silme sırası `items → join_codes → members (kurucu sonda) → communities`, `migrate_faz2.py` backfill + cutover planı, `background_service` `whereIn <= 10` | Neon | REVİZYONLU ONAY | Faz-1'deki oturumlu geniş okuma ve `join_code` tarama açığı kapanır; veri göçü idempotent script ve emülatör testleriyle güvenceye alınır; cutover breaking olduğu için sırası dokümante edilir | Uygulandı (teslim) |
 
 ## Aktif Görevler
 
@@ -29,7 +30,7 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | #005a | P1 | Firestore Güvenlik ve Şema Sözleşmesi: koleksiyon/sorgu envanteri + `firestore.rules` + `firestore.indexes.json` + `firebase.json` + `docs/FIRESTORE_SCHEMA.md` + `tools/firestore_rules_smoke.py` | KABUL EDİLDİ | Neon: hibrit plan kapsamında #002b sonrası; emülatör smoke testi sonunda 21/21 |
 | #005 | P1 | Karar maliyeti raporu (`docs/COST_REPORT.md`, 10 karar satırı) + push + `[TESLIM #005]` | KAPATILDI | Neon: 7 sütunlu tablo + borç özeti + #005b önerisi; teslim koşullu kabul, mini düzeltme tamamlandı |
 | #005b-1 | P1 | Repository katmanı (`lib/repositories/`), provider'lar + ekranların Firestore'dan arındırılması, `userProvider` hizalaması, `_deleteCommunity` silme sırası, `AuthScreen` `FirebaseException` | UYGULANDI (TESLİM) | Neon revizyonlu onay: `StreamProvider.autoDispose(.family)`, lazy Firestore, dokunulan dosyalarda 0 analyze sorunu |
-| #005b-2 | P1 | Faz-2 şema & katı kurallar: `community_members/{communityId}_{uid}`, `join_codes/{code}` + backfill, `exists()` kuralları, geçici `!exists` dalının kaldırılması, `background_service` `whereIn <= 10` | Öneri | Bekliyor (kullanıcı 1-2-3 sırası) |
+| #005b-2 | P1 | Faz-2 şema & katı kurallar: `community_members/{communityId}_{uid}`, `join_codes/{code}` + backfill, `exists()` kuralları, geçici `!exists` dalının kaldırılması, `background_service` `whereIn <= 10` | UYGULANDI (TESLİM) | Neon revizyonlu onay: atomik batch, join_code alanı, join_codes getAfter kuralları, 10 lookup sınırı, `migrate_faz2.py` (dry-run/apply/idempotent), emülatör testleri |
 | #005b-3 | P1 | `photo_64` → Firebase Storage + `storage.rules` + `photoUrl` tekilleştirmesi | Öneri | Bekliyor (kullanıcı 1-2-3 sırası) |
 | #006 | P2 | P2.1 Tarif → Liste köprüsü (seçmeli ekleme + deduplication) | Öneri | Bekliyor |
 | #007 | P2 | P2.2 Etkileşimli market haritası (BottomSheet) | Öneri | Bekliyor |
@@ -51,7 +52,9 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | #005 | TESLİM | #002b + #005a + COST_REPORT tamamlandı; analyze 0 hata, test 10/10, emülatör rules 20/20; `neon-collab` push edildi | KOŞULLU KABUL: 2 bug — (1) `users` profil kuralı `name: null` reddediyor, (2) `applyAuthUser` epoch yarışı + `authSub` iptali. Kullanıcı devam onayı sonrası mini düzeltme commit'i |
 | #005 | KAPANIŞ | Mini düzeltme: `isValidUserProfile` null alan kabulü + smoke 21. senaryo; `epoch = ++sessionEpoch` await öncesi + `authSub` cancel; analyze 0, test 10/10, smoke 21/21 | Kullanıcı onayıyla push edildi |
 | #006 | DANIŞMA | #005b-1 repository katmanı, userProvider hizalaması, silme sırası, AuthScreen hata yönetimi planı | REVİZYONLU ONAY: features+providers kapsamı (services hariç), `StreamProvider.autoDispose(.family)`, `UserState` photo64/photoBytes, `deleteCommunity` 400'lük batch sırası + hata fırlatma, dokunulan dosyalarda 0 sorun, lazy Firestore, 5 model + fake repo testleri |
-| #006 | TESLİM | #005b-1 uygulandı; touched dosyalarda analyze 0, flutter test 18/18 yeşil | (rapor gönderildi) |
+| #006 | TESLİM | #005b-1 uygulandı; touched dosyalarda analyze 0, flutter test 18/18 yeşil | KABUL EDİLDİ |
+| #007 | DANIŞMA | #005b-2 Faz-2 şema/kurallar, backfill scripti ve `whereIn <= 10` planı | REVİZYONLU ONAY: `memberDocId` tek helper + `leaveCommunity` direct delete; atomik WriteBatch; `findCommunityByJoinCode` 6 hane regex + join_codes okuma; joinCommunity `join_code` alanı; delete sırası items→join_codes→members(kurucu sonda)→communities; join_codes `getAfter` kuralları; `isCommunityCreator` yalnızca communities/members okuma-silme; items/activity_logs tek `exists()`; `migrate_faz2.py` dry-run/apply, sayfalama, çakışma uyarısı, önce yaz sonra sil; 76 senaryo + migration/`runQuery` testleri |
+| #007 | TESLİM | #005b-2 uygulandı; analyze 0 hata, test 19/19, rules smoke 76/76, migration smoke 46/46 | (rapor gönderildi; push yapılmadı) |
 
 ## Firestore Bileşik Index Notları (#002)
 
@@ -157,6 +160,33 @@ konum sorgusu `try/catch` içinde loglanır (servis çökmez, sorgu sonucu boş 
 - `firestore.rules` bu adımda değiştirilmedi; geçici `!exists` dalı #005b-2'de
   kaldırılacak. `background_service.dart` ve `seed_service.dart` direct erişimleri
   kapsam dışı (background #005b-2, seed Admin SDK notu).
+
+### 2026-12-30, #005b-2 sonrası
+
+- `CommunityRepository`: `memberDocId` tek helper; `createCommunityWithAdmin` tek
+  `WriteBatch` ile `communities` + `join_codes` + `community_members/{id}_{uid}`;
+  `findCommunityByJoinCode` `^\d{6}$` doğrulamalı `join_codes/{code}` get;
+  `isMember` ve `leaveCommunity` deterministik belge üzerinden; `joinCommunity`
+  `join_code` alanıyla; `deleteCommunity` sırası `items → join_codes →
+  community_members (kurucu en sonda) → communities`.
+- `firestore.rules` Faz-2: `isMember` / `isCommunityCreator` / `isListAuthorized`;
+  `join_codes` `getAfter` + `created_by`; `communities` üye/kurucu `get`, `list:false`;
+  `community_members` deterministik ID + admin/join_code doğrulaması, `!exists` dalı
+  kaldırıldı; `items` kişisel/üye izolasyonu; `activity_logs` yalnızca üye.
+- `background_service.dart`: `_firestoreWhereInLimit = 10` (Faz-2 10 lookup sınırı).
+- `tools/migrate_faz2.py`: dry-run varsayılan, `--apply`, `--prod` + yalnızca
+  `FIRESTORE_ACCESS_TOKEN` env, `nextPageToken` sayfalama, admin öncelikli birleştirme,
+  join_code/mevcut join_codes çakışma uyarıları, önce yaz sonra sil, deterministik ID'li
+  belgeleri silmeme. `tools/migrate_faz2_smoke.py`: legacy → dry-run → apply →
+  ikinci apply idempotent → Faz-2 erişim testi.
+- Doğrulama: `flutter analyze` 0 hata (2 uyarı dokunulmayan `todo_list_view.dart`);
+  `flutter test` **19/19**; `tools/firestore_rules_smoke.py` Faz-2 **76/76**;
+  `tools/migrate_faz2_smoke.py` **46/46**.
+- `docs/FIRESTORE_SCHEMA.md` ve `docs/COST_REPORT.md` güncellendi: Faz-2 kuralları,
+  backfill/cutover sırası ve breaking cutover notu (yeni app Faz-1'de çalışmaz, eski app
+  Faz-2'de kırılır → backfill dry-run/apply → rules/indexes deploy → yeni app yayını).
+- Rules/indexes deploy EDİLMEDİ; prod backfill kullanıcıya ait; gerçek cihaz runtime
+  doğrulaması yok. #005b-3 (Storage) sıradaki adım.
 
 ## #005a / #005b İçin Teknik Notlar (Neon, #004 sonrası)
 

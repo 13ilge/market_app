@@ -14,7 +14,9 @@ const Duration _marketCooldown = Duration(minutes: 30);
 const Duration _staleLogThreshold = Duration(minutes: 2);
 const double _nearMarketRadiusMeters = 100;
 const int _locationDistanceFilterMeters = 50;
-const int _firestoreWhereInLimit = 30;
+// Faz-2 kurallarında her istek/sorgu için en fazla 10 exists()/get() çağrısına
+// izin verilir; bu nedenle whereIn parça boyutu 10'dur.
+const int _firestoreWhereInLimit = 10;
 const int _foregroundNotificationId = 888;
 
 int _notificationIdCounter = 1000;
@@ -182,7 +184,7 @@ Future<StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?>
         .map((doc) => doc.data()['community_id'])
         .whereType<String>()
         .toSet()
-        // whereIn en fazla 30 değer kabul eder; tek listener ilk 30 grubu dinler.
+        // whereIn en fazla 10 değer kabul eder; tek listener ilk 10 grubu dinler.
         .take(_firestoreWhereInLimit)
         .toList();
   } catch (e) {

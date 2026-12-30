@@ -1,9 +1,9 @@
 rules_version = '2';
 
-// Faz-1 (non-breaking) güvenlik kuralları — #005a
-// Mevcut istemci kodunu kırmadan kritik açıkları kapatır.
-// Faz-2 hedef sözleşmesi (deterministik üyelik ID'leri, üyelik tabanlı okuma/yazma)
-// docs/FIRESTORE_SCHEMA.md içinde tanımlıdır ve #005b kapsamında uygulanacaktır.
+// Faz-2 (katı) güvenlik kuralları — #005b-2
+// Deterministik üyelik ID'leri (`community_members/{communityId}_{uid}`),
+// `join_codes/{code}` koleksiyonu ve üyelik tabanlı okuma/yazma izolasyonu.
+// Eski uygulama bu kurallarla çalışmaz; cutover sırası docs/FIRESTORE_SCHEMA.md'de.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -14,6 +14,26 @@ service cloud.firestore {
 
     function isOwner(uid) {
       return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function memberDocId(communityId) {
+      return communityId + '_' + request.auth.uid;
+    }
+
+    function isMember(communityId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/community_members/$(memberDocId(communityId)));
+    }
+
+    function isCommunityCreator(communityId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/communities/$(communityId))
+        && get(/databases/$(database)/documents/communities/$(communityId)).data.created_by == request.auth.uid;
+    }
+
+    function isListAuthorized(communityId) {
+      return isSignedIn()
+        && (communityId == request.auth.uid || isMember(communityId));
     }
 
     function isValidUserProfile() {
@@ -64,11 +84,35 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // --- Davet kodları ---
+
+    match /join_codes/{code} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow update: if false;
+
+      allow create: if isSignedIn()
+        && code.matches('^[0-9]{6}$')
+        && request.resource.data.created_by == request.auth.uid
+        && request.resource.data.community_id is string
+        && request.resource.data.community_name is string
+        && request.resource.data.community_name.size() > 0
+        && request.resource.data.community_name.size() <= 100
+        && getAfter(/databases/$(database)/documents/communities/$(request.resource.data.community_id)).data.created_by == request.auth.uid
+        && getAfter(/databases/$(database)/documents/communities/$(request.resource.data.community_id)).data.join_code == code;
+
+      // Admin bypass (migration) dışında: belge yoksa silme denemesi reddedilir.
+      allow delete: if isSignedIn()
+        && resource != null
+        && resource.data.created_by == request.auth.uid;
+    }
+
     // --- Topluluklar ---
 
     match /communities/{communityId} {
-      // TODO(#005b): join_codes/{code} koleksiyonuna geçilince üyelere daraltılacak.
-      allow read: if isSignedIn();
+      allow get: if isMember(communityId)
+        || (isSignedIn() && resource != null && resource.data.created_by == request.auth.uid);
+      allow list: if false;
 
       allow create: if isSignedIn()
         && request.resource.data.created_by == request.auth.uid
@@ -79,22 +123,32 @@ service cloud.firestore {
         && request.resource.data.join_code.size() == 6;
 
       allow update, delete: if isSignedIn()
+        && resource != null
         && resource.data.created_by == request.auth.uid;
     }
 
-    match /community_members/{memberDocId} {
-      // TODO(#005b): deterministik ID {communityId}_{uid} ile üyelere daraltılacak.
-      allow read: if isSignedIn();
+    match /community_members/{memberId} {
+      allow read: if isSignedIn()
+        && (
+          resource.data.user_id == request.auth.uid
+          || isMember(resource.data.community_id)
+          || isCommunityCreator(resource.data.community_id)
+        );
 
-      // Kullanıcı kendini yalnızca 'member' olarak ekleyebilir;
-      // 'admin' rolü sadece topluluğu oluşturan kişiye açıktır.
+      // Deterministik ID + rol doğrulaması:
+      // - admin: yalnızca topluluğu oluşturan kişi
+      // - member: join_code alanı topluluğun güncel join_code'u ile eşleşmeli
       allow create: if isSignedIn()
         && request.resource.data.user_id == request.auth.uid
         && request.resource.data.community_id is string
+        && memberId == request.resource.data.community_id + '_' + request.auth.uid
         && (
-          request.resource.data.role == 'member'
-          || (request.resource.data.role == 'admin'
-            && get(/databases/$(database)/documents/communities/$(request.resource.data.community_id)).data.created_by == request.auth.uid)
+          (request.resource.data.role == 'admin'
+            && getAfter(/databases/$(database)/documents/communities/$(request.resource.data.community_id)).data.created_by == request.auth.uid)
+          || (request.resource.data.role == 'member'
+            && exists(/databases/$(database)/documents/communities/$(request.resource.data.community_id))
+            && request.resource.data.join_code is string
+            && request.resource.data.join_code == get(/databases/$(database)/documents/communities/$(request.resource.data.community_id)).data.join_code)
         );
 
       allow update: if false;
@@ -102,20 +156,16 @@ service cloud.firestore {
       allow delete: if isSignedIn()
         && (
           resource.data.user_id == request.auth.uid
-          // Geçici dal: _deleteCommunity önce topluluğu siliyor; silme sırası
-          // #005b'de düzeltilince kaldırılacak (TODO(#005b)).
-          || !exists(/databases/$(database)/documents/communities/$(resource.data.community_id))
-          || get(/databases/$(database)/documents/communities/$(resource.data.community_id)).data.created_by == request.auth.uid
+          || isCommunityCreator(resource.data.community_id)
         );
     }
 
     // --- Liste ve hareket kayıtları ---
 
     match /items/{itemId} {
-      // TODO(#005b): kişisel (communityId == uid) + üyelik izolasyonu.
-      allow read: if isSignedIn();
+      allow read: if isListAuthorized(resource.data.communityId);
 
-      allow create: if isSignedIn()
+      allow create: if isListAuthorized(request.resource.data.communityId)
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 1
         && request.resource.data.title.size() <= 200
@@ -124,20 +174,19 @@ service cloud.firestore {
         && request.resource.data.isDone is bool;
 
       // Ürünün başka bir listeye taşınmasını engelle.
-      allow update: if isSignedIn()
+      allow update: if isListAuthorized(resource.data.communityId)
         && request.resource.data.communityId == resource.data.communityId
         && request.resource.data.isDone is bool;
 
-      // TODO(#005b): silme yetkisi üyelik/oluşturucu ile sınırlandırılacak.
-      allow delete: if isSignedIn();
+      allow delete: if isListAuthorized(resource.data.communityId);
     }
 
     match /activity_logs/{logId} {
-      // TODO(#005b): üyelik izolasyonu.
-      allow read: if isSignedIn();
+      allow read: if isSignedIn() && isMember(resource.data.community_id);
 
       // Başkası adına sahte bildirim/log yazılamaz; log değiştirilemez/silinemez.
       allow create: if isSignedIn()
+        && isMember(request.resource.data.community_id)
         && request.resource.data.user_id == request.auth.uid
         && request.resource.data.community_id is string
         && request.resource.data.action == 'add'

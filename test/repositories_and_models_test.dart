@@ -16,6 +16,7 @@ import 'package:market_app/providers/auth_provider.dart';
 import 'package:market_app/providers/theme_provider.dart';
 import 'package:market_app/providers/todo_provider.dart';
 import 'package:market_app/providers/user_provider.dart';
+import 'package:market_app/repositories/community_repository.dart';
 import 'package:market_app/repositories/theme_repository.dart';
 import 'package:market_app/repositories/todo_repository.dart';
 import 'package:market_app/repositories/user_repository.dart';
@@ -196,6 +197,11 @@ void main() {
     state = container.read(userProvider);
     expect(state.photoBytes, isNotNull);
     expect(state.photoBytes, [65, 66, 67]);
+  });
+
+  test('CommunityRepository.memberDocId deterministik ID üretir', () {
+    expect(CommunityRepository.memberDocId('c1', 'u1'), 'c1_u1');
+    expect(CommunityRepository.memberDocId('abc', 'xyz'), 'abc_xyz');
   });
 
   test('todoStreamProvider fake TodoRepository akışını kullanır', () async {

@@ -79,3 +79,29 @@ kurallarında geçici olarak gevşek kalan okuma izolasyonu ve teknik borç.
 
 > Bu adım büyük ve veri göçü içerdiği için `#005b` ayrı bir danışma
 > (`[DANISMA #006]`) ve Neon onayı ile başlatılmalıdır.
+
+## 4. Güncelleme — `#005b-1` ve `#005b-2` Sonrası Karar Maliyetleri
+
+`#005b-1` (repository + userProvider + silme sırası) ve `#005b-2` (Faz-2 katı kurallar +
+deterministik üyelik + `join_codes` + backfill) tamamlandıktan sonra yukarıdaki borç
+listesinin bir kısmı kapandı. Bu turdaki yeni tercihlerin maliyet muhasebesi:
+
+| Karar / Görev | Seçilen Yol | Kazancımız | Feragat Ettiğimiz (Maliyet / Risk) | Alternatif Seçenek | Alternatifi Seçsek Ne Olurdu? (Karşı-Olgusal) | Geri Dönüş Maliyeti |
+| --- | --- | --- | --- | --- | --- | --- |
+| **11. `#005b-1` Repository katmanı** | 5 repository + Riverpod `StreamProvider.autoDispose(.family)`; features+providers Firestore'dan arındırıldı; `userProvider` tek canlı akış + `photoBytes`; `_deleteCommunity` sırası repository'de | UI/provider'larda doğrudan Firestore yok; testler fake repo ile Firebase'siz çalışır; bozuk Base64 çökertmez; silme yarıda kalırsa yetim belge riski düşer; 18 test yeşil | Services (`background_service`, `seed_service`) hâlâ doğrudan Firestore kullanır; ek model/repository katmanı (~1.500 satır) bakım yükü; `photo_64` decode bellekte tutulur | Ekranlarda StreamBuilder + doğrudan Firestore (önceki durum) veya tek dev `FirestoreService` | Doğrudan erişimde her ekran kendi hata/oturum durumunu tekrar yazar, test edilemez ve `#005b-2` deterministik şemaya geçiş dağınık olurdu; tek dev servis daha az dosya ama katman sınırı ve fake'lenebilirlik zayıf kalırdı | **Orta** — UI ve testler repository imzalarına bağlı; geri dönüş dokunulan 12+ dosyada değişiklik ister |
+| **12. `#005b-2` Faz-2 katı kurallar + deterministik ID + `join_codes`** | `community_members/{cid}_{uid}`, `join_codes/{code}` (get açık/list kapalı), `exists()` tabanlı üyelik izolasyonu, kişisel liste `communityId == uid`, geçici `!exists` dalı kaldırıldı, atomik `WriteBatch` ile topluluk+join_code+admin üye | Grup üyeleri dışındaki kullanıcılar artık `items`, `activity_logs`, `community_members`, `communities` okuyamaz; `join_code` listelenemez; davetsiz self-join engellenir; kurucu admin escalation ve topluluk silme sırası net; 76/76 emülatör senaryosu | **Breaking cutover:** yeni uygulama Faz-1 kurallarında (`join_codes` reddi), eski uygulama Faz-2'de (rastgele ID + `join_code` sorgusu) çalışmaz → kısa bakım penceresi zorunlu; `exists()` lookup'ları nedeniyle `whereIn` 10 sınırı (activity listener ilk 10 grup); kurallar daha karmaşık; gerçek cihaz doğrulaması yok | Faz-1 kurallarında kalmak veya alt koleksiyon `communities/{cid}/members/{uid}` yapısı | Faz-1'de oturumlu herhangi biri tüm listeleri/logları okuyabilir, `join_code` taranabilir; alt koleksiyon deseni daha doğal olurdu ama tüm repository/UI yollarını ve mevcut koleksiyonu yeniden yazmayı gerektirirdi | **Yüksek** — veri şeması/ID değişimi; geri dönüş eski app + Faz-1 rules + legacy veri yedeği gerektirir |
+| **13. `#005b-2` Backfill scripti (Admin REST)** | `tools/migrate_faz2.py`: dry-run varsayılan, `--apply`, `nextPageToken`, admin öncelikli birleştirme, çakışma uyarısı, önce yaz sonra sil, prod token yalnızca env; emülatör smoke 46/46 | Prod verisi tekrarlanabilir/idempotent biçimde taşınabilir; dry-run ile önce rapor; çakışmalar sessizce ezilmez; emülatörde legacy→apply→ikinci apply→kurallarla erişim kanıtlandı | Admin yetkili erişim token'ı gerektirir (kullanıcı çalıştırır); `firebase-admin` bağımlılığı yok, ham REST bakımı; prod'da gerçek veriyle denenmedi; yarım kalan apply tekrar denenebilir ama topluluk silme gibi değil, backfill sonrası rules deploy'a kadar eski/yeni app karışık çalışma penceresi yönetilmeli | Sadece dokümante edilmiş manuel Console adımları veya Cloud Function/Admin SDK scripti | Manuel adımlar kalabalık veride hata/kayıp riski ve idempotency yok; Admin SDK scripti daha standarttır ama ek npm bağımlılığı + kimlik dosyası yönetimi isterdi | **Düşük** — script bağımsız; veri değişiklikleri geri alınamaz (yedek önerilir) |
+| **14. `#005b-2` `background_service` `whereIn <= 10`** | `_firestoreWhereInLimit = 10`; activity listener ilk 10 grup, items sorgusu 10'luk parçalarla tüm gruplar | Faz-2 `exists()` kuralındaki 10 lookup sınırına uyar; emülatörde 10 elemanlı `IN` sorgusu 200 döndü; pil/maliyet kazancı korunur | 10'dan fazla grupta `activity_logs` bildirimi yalnızca ilk 10 grup için çalışır; items kontrolü daha fazla parçalı query üretir; sınır sabiti ürün kısıtı olarak kalır | 30'da kalmak veya sunucu tarafı (Cloud Functions) fan-out | 30'da kalmak Faz-2 kurallarında 10 lookup sınırına takılıp sorguları `PERMISSION_DENIED` yapardı; Cloud Functions tüm grupları ölçeklerdi ama Blaze planı + sunucu kodu + yeni maliyet demekti | **Düşük** — sabit tek dosyada; kurallar da buna bağlı |
+
+### Güncel Borç Durumu (`#005b-2` sonrası)
+
+- **Kapananlar:** Faz-2 grup izolasyonu, `join_codes/{code}`, `_deleteCommunity` silme
+  sırası + `!exists` dalının kaldırılması, `whereIn <= 10` uyumu, `AuthScreen`
+  `FirebaseException` yönetimi, `userProvider` hizalaması, repository katmanı.
+- **Açık kalanlar:** `photo_64` → Storage göçü (`#005b-3`); prod backfill + rules/index
+  deploy + yeni app yayını (kullanıcı cutover'ı); gerçek cihaz/Firebase runtime doğrulaması;
+  seed'in Admin SDK/Console'a taşınması; `autoStart: true` foreground bildirimi tavizi;
+  `activity_logs` listener'ının yalnızca ilk 10 grubu dinlemesi; dokunulmayan
+  `todo_list_view.dart` 2 uyarı.
+- **Sıradaki adım:** `#005b-3` — `photo_64` → Firebase Storage + `storage.rules` +
+  `photoUrl` tekilleştirmesi.
