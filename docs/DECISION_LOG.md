@@ -24,7 +24,8 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | #003 | P0 | Kırık testlerin yeşile dönmesi + `MarketApp` için Firebase-bağımsız test kancası | KABUL EDİLDİ | Revizyonlu onay: Riverpod `authStateChangesProvider` + `ThemeNotifier(autoLoad: false)` + 4 widget testi; Neon kabul etti |
 | #004 | P1 | P1.1 Auth-duyarlı state (`themeProvider`, `userProvider`, `currentCommunityIdProvider`) + `FieldValue.serverTimestamp()` + `login_screen.dart` temizliği | KABUL EDİLDİ | Revizyonlu onay uygulandı: `String?` topluluk ID, `uid` tabanlı notifier'lar, saf `TodoItem`, `login_screen` silindi, 6 yeni test; Neon kabul etti |
 | #002b | P1 | `background_service.dart` oturum yaşam döngüsü (`onStart` erken dönüş) + `loadCommunityIds` `take(30)` sadeleştirmesi | UYGULANDI (TESLİM) | Neon: #005 hibrit planı kapsamında önce bu adım |
-| #005a | P1 | Firestore Güvenlik ve Şema Sözleşmesi: koleksiyon/sorgu envanteri + `firestore.rules` + `firestore.indexes.json` + `firebase.json` + `docs/FIRESTORE_SCHEMA.md` | UYGULANDI (TESLİM) | Neon: hibrit plan kapsamında #002b sonrası |
+| #005a | P1 | Firestore Güvenlik ve Şema Sözleşmesi: koleksiyon/sorgu envanteri + `firestore.rules` + `firestore.indexes.json` + `firebase.json` + `docs/FIRESTORE_SCHEMA.md` + `tools/firestore_rules_smoke.py` | UYGULANDI (TESLİM) | Neon: hibrit plan kapsamında #002b sonrası; emülatör smoke testi 20/20 |
+| #005 | P1 | Karar maliyeti raporu (`docs/COST_REPORT.md`, 10 karar satırı) + push + `[TESLIM #005]` | UYGULANDI (TESLİM) | Neon: 7 sütunlu tablo + borç özeti + #005b önerisi |
 | #005b | P1 | Repository katmanı: UI'dan doğrudan `FirebaseFirestore.instance` çağrılarını repository'lere taşıma | Öneri | Neon önerisi: #005a sonrası |
 | #006 | P2 | P2.1 Tarif → Liste köprüsü (seçmeli ekleme + deduplication) | Öneri | Bekliyor |
 | #007 | P2 | P2.2 Etkileşimli market haritası (BottomSheet) | Öneri | Bekliyor |
@@ -43,6 +44,7 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | #004 | DANIŞMA | P1.1 auth-duyarlı state + serverTimestamp + login_screen temizliği planı | REVİZYONLU ONAY: `currentCommunityIdProvider` `String?` + `.select(uid)`; oturumsuzken `todoStreamProvider` boş liste; `ThemeNotifier(String? uid)` + `mounted` koruması; `UserNotifier(User?)` + `full_name` + `mounted`; `TodoItem` saf kalır, timestamp `TodoService.addTodo` içinde; `auth_screen` mounted + dispose; 6 Firebase'siz test |
 | #004 | TESLİM | #004 revizyonlarla uygulandı; dokunulan dosyalarda analyze 0 sorun, flutter test 10/10 yeşil | KABUL EDİLDİ. Sıradaki iş önerisi: #005'i #005a (rules+indexes) ve #005b (repository) olarak ikiye bölmek; #002b mikro adımı kullanıcı onayına göre öne alınabilir; push kesinlikle kullanıcı onayına bağlı |
 | #005 | DANIŞMA | Kullanıcının push onayı + sıradaki iş kararı + maliyet raporu talebi | REVİZYONLU ONAY: Push ONAY (işler bitince tek push); hibrit sıra #002b → #005a → docs/COST_REPORT.md; #005a için Faz-1 uyumlu kurallar + Faz-2 sözleşme, 3 index, firebase.json, docs/FIRESTORE_SCHEMA.md; maliyet raporu 7 sütun / 10 karar satırı |
+| #005 | TESLİM | #002b + #005a + COST_REPORT tamamlandı; analyze 0 hata, test 10/10, emülatör rules 20/20; `neon-collab` push edildi | (rapor gönderildi) |
 
 ## Firestore Bileşik Index Notları (#002)
 
