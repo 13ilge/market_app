@@ -1,30 +1,60 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+// MarketApp için Firebase'siz widget testleri.
+// Auth akışı ve tema yüklemesi ProviderScope override'ları ile izole edilir.
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:market_app/features/auth/auth_screen.dart';
 import 'package:market_app/main.dart';
+import 'package:market_app/providers/auth_provider.dart';
+import 'package:market_app/providers/theme_provider.dart';
+
+Widget _buildApp(Stream<User?> authStream) {
+  return ProviderScope(
+    overrides: [
+      authStateChangesProvider.overrideWith((ref) => authStream),
+      themeProvider.overrideWith((ref) => ThemeNotifier(autoLoad: false)),
+    ],
+    child: const MarketApp(),
+  );
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('oturum yokken AuthScreen gösterilir', (WidgetTester tester) async {
+    await tester.pumpWidget(_buildApp(Stream<User?>.value(null)));
+    await tester.pumpAndSettle();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.byType(AuthScreen), findsOneWidget);
+    expect(find.text("Market App'e Giriş"), findsOneWidget);
+    expect(find.text('Giriş Yap'), findsOneWidget);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+  testWidgets('auth stream yüklenirken gösterge görünür', (WidgetTester tester) async {
+    await tester.pumpWidget(_buildApp(Stream<User?>.empty()));
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(AuthScreen), findsNothing);
+  });
+
+  testWidgets('auth stream hatasında AuthScreen gösterilir', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      _buildApp(Stream<User?>.error(StateError('auth hatası'))),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AuthScreen), findsOneWidget);
+  });
+
+  testWidgets('AuthScreen kayıt moduna geçer', (WidgetTester tester) async {
+    await tester.pumpWidget(_buildApp(Stream<User?>.value(null)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Hesabın yok mu? Kayıt Ol'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Yeni Hesap Oluştur'), findsOneWidget);
+    expect(find.text('Ad Soyad'), findsOneWidget);
   });
 }

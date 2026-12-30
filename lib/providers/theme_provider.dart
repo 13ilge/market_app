@@ -9,8 +9,10 @@ final themeProvider = StateNotifierProvider<ThemeNotifier, ThemeMode>((ref) {
 
 class ThemeNotifier extends StateNotifier<ThemeMode> {
   // DÜZELTME: Başlangıçta varsayılan olarak LIGHT (Aydınlık) modda başlasın.
-  ThemeNotifier() : super(ThemeMode.light) {
-    _loadThemeFromFirestore();
+  ThemeNotifier({bool autoLoad = true}) : super(ThemeMode.light) {
+    if (autoLoad) {
+      _loadThemeFromFirestore();
+    }
   }
 
   Future<void> _loadThemeFromFirestore() async {
@@ -28,7 +30,7 @@ class ThemeNotifier extends StateNotifier<ThemeMode> {
         }
       } catch (e) {
         
-        print("Tema yüklenirken hata: $e");
+        debugPrint("Tema yüklenirken hata: $e");
       }
     }
   }

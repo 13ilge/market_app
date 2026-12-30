@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 // --- IMPORTLAR ---
 import 'services/background_service.dart';
 import 'features/home/home_screen.dart';
 import 'features/auth/auth_screen.dart';
 import 'providers/theme_provider.dart';
+import 'providers/auth_provider.dart';
 import 'services/seed_service.dart';
 
 // ---------------------------------------------------------
@@ -69,18 +69,14 @@ class MarketApp extends ConsumerWidget { // StatelessWidget yerine ConsumerWidge
       ),
       // ---------------------
 
-      home: StreamBuilder<User?>(
-        stream: FirebaseAuth.instance.authStateChanges(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasData) {
-            return const HomeScreen();
-          }
-          return const AuthScreen();
-        },
-      ),
+      home: ref.watch(authStateChangesProvider).when(
+            loading: () => const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            ),
+            error: (_, _) => const AuthScreen(),
+            data: (user) =>
+                user != null ? const HomeScreen() : const AuthScreen(),
+          ),
     );
   }
 }

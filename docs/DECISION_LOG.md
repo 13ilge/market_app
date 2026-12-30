@@ -9,16 +9,17 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | --- | --- | --- | --- | --- | --- | --- |
 | ADR-001 | 2026-12-30 | Neon'un kontrolcü, DeepSeek'in uygulayıcı olduğu 4 adımlı ajan sistemi | Neon | Onay (Neon direktifi) | Kullanıcı talebi: bu branch'te Neon ile ortak geliştirme, Neon kontrolcü | Uygulandı |
 | ADR-002 | 2026-12-30 | Çalışma branch'i `neon-collab` | DeepSeek | Neon'a bildirildi (#001), kabul edildi | HEAD detached durumdaydı; çalışmanın izlenebilir bir branch'te olması için açıldı | Aktif |
-| ADR-003 | 2026-12-30 | P0.1 seed ayrımı + P0.2 arka plan servisi maliyet/pil/veri sızıntısı düzeltmesi | DeepSeek | KOŞULLU ONAY (Neon revizyonlarıyla) | Başlangıçta her açılışta yıkıcı veri yazımı; arka planda tick başına pahalı ve kapsamsız Firestore sorguları | Uygulandı |
+| ADR-003 | 2026-12-30 | P0.1 seed ayrımı + P0.2 arka plan servisi maliyet/pil/veri sızıntısı düzeltmesi | DeepSeek | KOŞULLU ONAY (Neon revizyonlarıyla) | Başlangıçta her açılışta yıkıcı veri yazımı; arka planda tick başına pahalı ve kapsamsız Firestore sorguları | Uygulandı, KABUL EDİLDİ |
+| ADR-004 | 2026-12-30 | Test için `authStateChangesProvider` + `ThemeNotifier(autoLoad: false)` kancası (constructor parametresi yerine Riverpod) | Neon | REVİZYONLU ONAY | `themeProvider` Firebase'siz testte `no-app` hatası veriyordu; Riverpod yaklaşımı #004'e hazırlık sağlar | Uygulandı |
 
 ## Aktif Görevler
 
 | ID | Öncelik | Görev | Durum | Neon Kararı |
 | --- | --- | --- | --- | --- |
 | #001 | P0 | Ajan sistemi dosyalarını oluştur, mevcut durumu ölç (`flutter analyze`, `flutter test`, auth/home rol özeti) | KABUL EDİLDİ | Teslim Neon tarafından kabul edildi |
-| #002 | P0 | P0.1 `main.dart` seed ayrımı + P0.2 `background_service.dart` düzeltmesi | TESLİM EDİLDİ | Koşullu onay + revizyonlar uygulandı |
-| #003 | P0 | Kırık testlerin yeşile dönmesi + `MarketApp` için Firebase-bağımsız test kancası tasarımı | DANIŞMAYA HAZIR | Bekliyor (Neon #003 danışması istendi) |
-| #004 | P1 | P1.1 Auth-duyarlı state + `FieldValue.serverTimestamp()` | Öneri | Bekliyor |
+| #002 | P0 | P0.1 `main.dart` seed ayrımı + P0.2 `background_service.dart` düzeltmesi | KABUL EDİLDİ | Koşullu onay + revizyonlar uygulandı; Neon kabul etti |
+| #003 | P0 | Kırık testlerin yeşile dönmesi + `MarketApp` için Firebase-bağımsız test kancası | TESLİM EDİLDİ | Revizyonlu onay: Riverpod `authStateChangesProvider` + `ThemeNotifier(autoLoad: false)` + 4 widget testi |
+| #004 | P1 | P1.1 Auth-duyarlı state (`themeProvider`, `userProvider`, `currentCommunityIdProvider`) + `FieldValue.serverTimestamp()` + `login_screen.dart` temizliği | DANIŞMAYA HAZIR | Bekliyor (Neon #004 danışması istendi) |
 | #005 | P1 | P1.2 Repository katmanı + `firestore.rules` + `firestore.indexes.json` | Öneri | Bekliyor |
 | #006 | P2 | P2.1 Tarif → Liste köprüsü (seçmeli ekleme + deduplication) | Öneri | Bekliyor |
 | #007 | P2 | P2.2 Etkileşimli market haritası (BottomSheet) | Öneri | Bekliyor |
@@ -31,7 +32,9 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | #001 | DANIŞMA | Ajan sistemi kurulumu, protokol ve ilk yol haritası istendi | Neon kontrolcü rolünü devraldı: dosyalar (`AGENTS.md`, `.opencode/agents/...`, `docs/NEON_PROTOCOL.md`, `docs/DECISION_LOG.md`, `README.md`), ONAY/REVİZYON/RET protokolü ve P0–P3 yol haritası; #001 direktifi verildi |
 | #001 | TESLİM | Ajan sistemi dosyaları oluşturuldu; analyze/test ölçümü ve auth/home özeti | KABUL EDİLDİ |
 | #002 | DANIŞMA | P0.1 seed ayrımı + P0.2 background_service düzeltme planı | KOŞULLU ONAY: seed için `kDebugMode` + `SEED_FIRESTORE` çift kilit, idempotent deterministik OSM doc ID + 400'lük batch; arka planda önce cache'li mesafe sonra `items.limit(1)`, 50m distanceFilter, myUid null guard, whereIn 0/30 koruması, log dedupe, market bazlı 30 dk cooldown, int32 güvenli bildirim ID |
-| #002 | TESLİM | P0.1 + P0.2 revizyonlarla uygulandı; dokunulan 3 Dart dosyasında analyze 0 sorun | (rapor gönderildi) |
+| #002 | TESLİM | P0.1 + P0.2 revizyonlarla uygulandı; dokunulan 3 Dart dosyasında analyze 0 sorun | KABUL EDİLDİ. Neon notları: (1) `loadCommunityIds` içindeki `take(30)` nedeniyle `hasMissingMarketItems` parçalama döngüsü ileride >30 grup için sadeleştirilmeli; (2) oturum yoksa `onStart` erken dönüyor, sonradan girişte servis başlamıyor — #004 sonrası servis yaşam döngüsü adımına not |
+| #003 | DANIŞMA | Testlerin yeşile dönmesi + MarketApp Firebase-bağımsız test kancası | REVİZYONLU ONAY: constructor parametresi yerine `authStateChangesProvider` (StreamProvider<User?>) + `ThemeNotifier(autoLoad: false)`; `MarketApp` `.when(loading/error/data)`; 4 widget testi |
+| #003 | TESLİM | #003 revizyonlarla uygulandı; analyze 0 hata, flutter test 4/4 yeşil | (rapor gönderildi) |
 
 ## Firestore Bileşik Index Notları (#002)
 
@@ -71,3 +74,15 @@ konum sorgusu `try/catch` içinde loglanır (servis çökmez, sorgu sonucu boş 
   statik analiz yapıldı.
 - Not: Seed çalıştırmak için: `flutter run --dart-define=SEED_FIRESTORE=true` (yalnızca
   debug derlemede etkili).
+
+### 2026-12-30, #003 sonrası
+
+- Dokunulan dosyalar (`lib/main.dart`, `lib/providers/auth_provider.dart`,
+  `lib/providers/theme_provider.dart`, `test/widget_test.dart`): `flutter analyze`
+  **0 sorun**.
+- Genel `flutter analyze`: **28 sorun** — **0 hata**, 6 uyarı, 22 info (dokunulmayan
+  dosyalardaki mevcut durum).
+- `flutter test`: **4/4 yeşil** (oturumsuz AuthScreen, yükleniyor göstergesi, auth
+  stream hatası, kayıt modu geçişi).
+- Test kancası: `authStateChangesProvider.overrideWith(...)` ve
+  `themeProvider.overrideWith((ref) => ThemeNotifier(autoLoad: false))`.
