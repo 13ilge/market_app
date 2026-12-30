@@ -47,7 +47,9 @@ olmakla birlikte kritik açıkları kapatmak.
 
 - **Varsayılan red:** tanımsız tüm yollar (`/{document=**}`) kapalı.
 - **`users`:** yalnızca sahibi `get`/`create`/`update`/`delete`; `list` kapalı (e-posta ve
-  Base64 fotoğraf sızıntısı engellendi). `photo_64` ≤ 750 000 karakter.
+  Base64 fotoğraf sızıntısı engellendi). `photo_64` ≤ 750 000 karakter; opsiyonel alanlar
+  (`name`, `full_name`, `email`, `photoUrl`, `photo_64`) `null` olarak yazılabilir
+  (`profile_screen` `user.displayName` null olabildiği için).
 - **`user_preferences`:** yalnızca sahibi; `list` kapalı; `is_dark_mode` bool,
   `user_id` sahip uid'si olmalı.
 - **Katalog (`markets`, `categories`, `recipes`, `app_settings`):** oturumlu kullanıcı

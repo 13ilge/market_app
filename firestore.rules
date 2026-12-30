@@ -18,11 +18,11 @@ service cloud.firestore {
 
     function isValidUserProfile() {
       let data = request.resource.data;
-      return (!('email' in data) || (data.email is string && data.email.size() <= 254))
-        && (!('full_name' in data) || (data.full_name is string && data.full_name.size() <= 100))
-        && (!('name' in data) || (data.name is string && data.name.size() <= 100))
-        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 2048))
-        && (!('photo_64' in data) || (data.photo_64 is string && data.photo_64.size() <= 750000));
+      return (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 254))
+        && (!('full_name' in data) || data.full_name == null || (data.full_name is string && data.full_name.size() <= 100))
+        && (!('name' in data) || data.name == null || (data.name is string && data.name.size() <= 100))
+        && (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 2048))
+        && (!('photo_64' in data) || data.photo_64 == null || (data.photo_64 is string && data.photo_64.size() <= 750000));
     }
 
     // --- Kullanıcı verisi ---

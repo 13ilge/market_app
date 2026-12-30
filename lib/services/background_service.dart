@@ -100,11 +100,11 @@ void onStart(ServiceInstance service) async {
   await localNotifications.initialize(initializationSettings);
 
   var sessionEpoch = 0;
+  StreamSubscription<User?>? authSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? activitySub;
   StreamSubscription<Position>? positionSub;
 
-  Future<void> stopTracking() async {
-    sessionEpoch++;
+  Future<void> cancelTrackingStreams() async {
     await activitySub?.cancel();
     activitySub = null;
     await positionSub?.cancel();
@@ -112,8 +112,11 @@ void onStart(ServiceInstance service) async {
   }
 
   Future<void> applyAuthUser(User? user) async {
-    await stopTracking();
-    final epoch = sessionEpoch;
+    // Epoch, herhangi bir await öncesinde sabitlenir; art arda gelen auth
+    // geçişlerinde eski çağrı kendini güncel sanıp listener sızdıramaz.
+    final epoch = ++sessionEpoch;
+    await cancelTrackingStreams();
+    if (epoch != sessionEpoch) return;
 
     if (user == null) {
       debugPrint('Arka plan servisi: oturum yok, takip durduruldu.');
@@ -143,7 +146,7 @@ void onStart(ServiceInstance service) async {
     positionSub = positions;
   }
 
-  FirebaseAuth.instance
+  authSub = FirebaseAuth.instance
       .authStateChanges()
       .distinct((previous, next) => previous?.uid == next?.uid)
       .listen((user) {
@@ -151,7 +154,10 @@ void onStart(ServiceInstance service) async {
   });
 
   service.on('stopService').listen((event) async {
-    await stopTracking();
+    sessionEpoch++;
+    await cancelTrackingStreams();
+    await authSub?.cancel();
+    authSub = null;
     await service.stopSelf();
   });
 }

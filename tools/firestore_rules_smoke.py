@@ -121,6 +121,14 @@ def main() -> int:
     _check(results, "anonim: users/alice get", "GET", "/users/alice", None, None, 403)
     _check(results, "bob: users/alice get", "GET", "/users/alice", None, "bob", 403)
     _check(results, "alice: users list", "GET", "/users", None, "alice", 403)
+    # profile_screen user.displayName null yazabildiği için null alanlar kabul edilmeli.
+    _check(results, "alice: profil fotoğrafı (name null + photo_64)", "PATCH", "/users/alice", {
+        "fields": {
+            "email": {"stringValue": "alice@example.com"},
+            "name": {"nullValue": None},
+            "photo_64": {"stringValue": "QUJDRA=="},
+        },
+    }, "alice")
 
     # communities & community_members
     _check(results, "alice: communities/c1 oluştur", "PATCH", "/communities/c1", community, "alice")
