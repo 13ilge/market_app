@@ -1,0 +1,28 @@
+rules_version = '2';
+
+// Profil fotoğrafı Storage kuralları — #005b-3
+// Sabit yol: profile_photos/{uid}/avatar.jpg (sürümlü ad / yetim dosya yok).
+// Her yüklemede download token yenilendiği için NetworkImage önbelleği kırılır.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /profile_photos/{uid}/avatar.jpg {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType != null
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow delete: if isOwner(uid);
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

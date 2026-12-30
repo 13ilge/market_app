@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../providers/user_provider.dart';
+import '../../repositories/profile_photo_repository.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -29,24 +27,30 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     // ÖNEMLİ: Firestore 1MB limitine takılmamak için kaliteyi düşük tutuyoruz
     final XFile? pickedFile = await picker.pickImage(
       source: source,
-      imageQuality: 50, // Kalite %50
-      maxWidth: 600, // Genişlik en fazla 600px
+      imageQuality: 75,
+      maxWidth: 800,
     );
 
     if (pickedFile != null) {
+      final bytes = await pickedFile.readAsBytes();
+      if (!mounted) return;
+
+      if (bytes.length > ProfilePhotoRepository.maxProfilePhotoBytes) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              "Seçilen fotoğraf 2 MB sınırını aşıyor. Lütfen daha küçük bir fotoğraf seçin.",
+            ),
+          ),
+        );
+        return;
+      }
+
       setState(() => _isUploading = true);
 
       try {
-        // 1. Resmi byte dizisine çevir
-        final bytes = await File(pickedFile.path).readAsBytes();
-
-        // 2. Byte'ları Base64 String'e çevir
-        final base64Image = base64Encode(bytes);
-
-        // 3. Repository üzerinden kullanıcı belgesine merge ile kaydet
-        await ref
-            .read(userProvider.notifier)
-            .saveProfilePhoto64(photo64: base64Image);
+        // Storage'a yükle + users/{uid}.photoUrl kaydet + photo_64 temizle
+        await ref.read(userProvider.notifier).uploadProfilePhoto(bytes);
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -54,11 +58,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           );
         }
       } catch (e) {
-        debugPrint('Profil fotoğrafı kaydedilemedi: $e');
+        debugPrint('Profil fotoğrafı yüklenemedi: $e');
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text("Hata: Resim çok büyük olabilir."),
+              content: Text("Profil fotoğrafı güncellenemedi. Tekrar deneyin."),
             ),
           );
         }
@@ -109,9 +113,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final userState = ref.watch(userProvider);
     final themeMode = ref.watch(themeProvider);
     final isDark = themeMode == ThemeMode.dark;
-    final imageProvider = userState.photoBytes != null
-        ? MemoryImage(userState.photoBytes!)
-        : null;
+    final photoUrl = userState.photoUrl;
+    final hasPhotoUrl = photoUrl != null && photoUrl.isNotEmpty;
+    final ImageProvider? imageProvider = hasPhotoUrl
+        ? NetworkImage(photoUrl)
+        : (userState.photoBytes != null
+            ? MemoryImage(userState.photoBytes!)
+            : null);
 
     return Scaffold(
       appBar: AppBar(title: const Text("Profilim")),
@@ -127,6 +135,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       radius: 60,
                       backgroundColor: Colors.grey.shade300,
                       backgroundImage: imageProvider,
+                      onBackgroundImageError: imageProvider != null
+                          ? (exception, stackTrace) {
+                              debugPrint(
+                                'Profil fotoğrafı yüklenemedi: $exception',
+                              );
+                            }
+                          : null,
                       child: _isUploading
                           ? const CircularProgressIndicator()
                           : (imageProvider == null)

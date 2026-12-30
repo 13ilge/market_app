@@ -27,9 +27,13 @@ class CommunityDrawer extends ConsumerWidget {
 
     final accountName = userState.name ?? user?.displayName ?? 'Profilim';
     final accountEmail = userState.email ?? user?.email ?? '';
-    final imageProvider = userState.photoBytes != null
-        ? MemoryImage(userState.photoBytes!)
-        : null;
+    final photoUrl = userState.photoUrl;
+    final hasPhotoUrl = photoUrl != null && photoUrl.isNotEmpty;
+    final ImageProvider? imageProvider = hasPhotoUrl
+        ? NetworkImage(photoUrl)
+        : (userState.photoBytes != null
+            ? MemoryImage(userState.photoBytes!)
+            : null);
     final initialSource = accountEmail.isNotEmpty ? accountEmail : accountName;
     final initial = initialSource.isNotEmpty ? initialSource[0].toUpperCase() : 'A';
 
@@ -51,6 +55,13 @@ class CommunityDrawer extends ConsumerWidget {
               currentAccountPicture: CircleAvatar(
                 backgroundColor: Colors.white,
                 backgroundImage: imageProvider,
+                onBackgroundImageError: imageProvider != null
+                    ? (exception, stackTrace) {
+                        debugPrint(
+                          'Profil fotoğrafı yüklenemedi: $exception',
+                        );
+                      }
+                    : null,
                 child: imageProvider == null
                     ? Text(
                         initial,

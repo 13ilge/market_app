@@ -41,15 +41,22 @@ service cloud.firestore {
       return (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 254))
         && (!('full_name' in data) || data.full_name == null || (data.full_name is string && data.full_name.size() <= 100))
         && (!('name' in data) || data.name == null || (data.name is string && data.name.size() <= 100))
-        && (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 2048))
-        && (!('photo_64' in data) || data.photo_64 == null || (data.photo_64 is string && data.photo_64.size() <= 750000));
+        && (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 2048 && (data.photoUrl == '' || data.photoUrl.matches('^https?://.*'))));
     }
 
     // --- Kullanıcı verisi ---
 
     match /users/{uid} {
       allow get, delete: if isOwner(uid);
-      allow create, update: if isOwner(uid) && isValidUserProfile();
+      // Yeni photo_64 yazımı kapalı; legacy belgede alan dururken diğer alanlar
+      // güncellenebilir ve FieldValue.delete() ile temizlenebilir.
+      allow create: if isOwner(uid)
+        && isValidUserProfile()
+        && !('photo_64' in request.resource.data);
+      allow update: if isOwner(uid)
+        && isValidUserProfile()
+        && (!('photo_64' in request.resource.data)
+          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['photo_64']));
       // E-posta / fotoğraf sızdırmamak için kullanıcı listesi kapalı.
       allow list: if false;
     }

@@ -37,16 +37,17 @@ class UserRepository {
     });
   }
 
-  /// Yalnızca `photo_64`, `last_updated` ve null olmayan `email`/`name`
-  /// alanlarını merge eder; mevcut `full_name` bilgisini gölgelemez.
-  Future<void> saveProfilePhoto64({
+  /// Profil fotoğrafını Storage URL'siyle kaydeder ve legacy `photo_64`
+  /// alanını aynı atomik yazımda siler; mevcut `full_name` bilgisini gölgelemez.
+  Future<void> savePhotoUrl({
     required String uid,
-    required String photo64,
+    required String photoUrl,
     String? email,
     String? displayName,
   }) async {
     final data = <String, dynamic>{
-      'photo_64': photo64,
+      'photoUrl': photoUrl,
+      'photo_64': FieldValue.delete(),
       'last_updated': FieldValue.serverTimestamp(),
     };
     if (email != null && email.isNotEmpty) {
@@ -58,11 +59,12 @@ class UserRepository {
     await _db.collection('users').doc(uid).set(data, SetOptions(merge: true));
   }
 
-  Future<void> updatePhotoUrl(String uid, String url) async {
-    await _db
-        .collection('users')
-        .doc(uid)
-        .set({'photoUrl': url}, SetOptions(merge: true));
+  /// `photoUrl` zaten doluysa legacy `photo_64` alanını yalnızca temizler.
+  Future<void> clearLegacyPhoto64(String uid) async {
+    await _db.collection('users').doc(uid).set(
+      {'photo_64': FieldValue.delete()},
+      SetOptions(merge: true),
+    );
   }
 }
 

@@ -1,6 +1,7 @@
 // Firebase'siz model ve repository/provider testleri (#005b-1).
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ import 'package:market_app/providers/theme_provider.dart';
 import 'package:market_app/providers/todo_provider.dart';
 import 'package:market_app/providers/user_provider.dart';
 import 'package:market_app/repositories/community_repository.dart';
+import 'package:market_app/repositories/profile_photo_repository.dart';
 import 'package:market_app/repositories/theme_repository.dart';
 import 'package:market_app/repositories/todo_repository.dart';
 import 'package:market_app/repositories/user_repository.dart';
@@ -44,9 +46,52 @@ class _FakeUserRepository extends UserRepository {
   _FakeUserRepository(this.stream);
 
   final Stream<UserProfile?> stream;
+  final List<Map<String, String?>> savedPhotoUrls = [];
+  final List<String> clearedLegacy = [];
 
   @override
   Stream<UserProfile?> watchUser(String uid) => stream;
+
+  @override
+  Future<void> savePhotoUrl({
+    required String uid,
+    required String photoUrl,
+    String? email,
+    String? displayName,
+  }) async {
+    savedPhotoUrls.add({
+      'uid': uid,
+      'photoUrl': photoUrl,
+      'email': email,
+      'displayName': displayName,
+    });
+  }
+
+  @override
+  Future<void> clearLegacyPhoto64(String uid) async {
+    clearedLegacy.add(uid);
+  }
+}
+
+class _FakeProfilePhotoRepository extends ProfilePhotoRepository {
+  _FakeProfilePhotoRepository({
+    this.url = 'https://example.com/photo.jpg',
+    this.error,
+  });
+
+  final String url;
+  final Object? error;
+  final List<Uint8List> uploads = [];
+
+  @override
+  Future<String> uploadProfilePhoto({
+    required String uid,
+    required Uint8List bytes,
+  }) async {
+    uploads.add(bytes);
+    if (error != null) throw error!;
+    return url;
+  }
 }
 
 class _FakeTodoRepository extends TodoRepository {
@@ -162,41 +207,216 @@ void main() {
     });
   });
 
-  test('userProvider oturumlu canlı akışı yansıtır, bozuk base64 çökertmez',
-      () async {
-    final controller = StreamController<UserProfile?>();
-    final container = ProviderContainer(
-      overrides: [
-        authStateChangesProvider
-            .overrideWith((ref) => Stream<User?>.value(_FakeUser('u1'))),
-        userRepositoryProvider
-            .overrideWithValue(_FakeUserRepository(controller.stream)),
-      ],
-    );
-    final subscription = container.listen(userProvider, (_, _) {});
-    addTearDown(() async {
-      subscription.close();
-      await controller.close();
-      container.dispose();
+  group('userProvider (Storage + legacy migration)', () {
+    ProviderContainer buildContainer({
+      required _FakeUserRepository userRepository,
+      required _FakeProfilePhotoRepository photoRepository,
+    }) {
+      final container = ProviderContainer(
+        overrides: [
+          authStateChangesProvider
+              .overrideWith((ref) => Stream<User?>.value(_FakeUser('u1'))),
+          userRepositoryProvider.overrideWithValue(userRepository),
+          profilePhotoRepositoryProvider
+              .overrideWithValue(photoRepository),
+        ],
+      );
+      return container;
+    }
+
+    test('legacy base64 başarılı lazy migration (tek deneme) + photoUrl akışı',
+        () async {
+      final controller = StreamController<UserProfile?>();
+      final userRepository = _FakeUserRepository(controller.stream);
+      final photoRepository = _FakeProfilePhotoRepository(
+        url: 'https://example.com/migrated.jpg',
+      );
+      final container = buildContainer(
+        userRepository: userRepository,
+        photoRepository: photoRepository,
+      );
+      final subscription = container.listen(userProvider, (_, _) {});
+      addTearDown(() async {
+        subscription.close();
+        await controller.close();
+        container.dispose();
+      });
+
+      await container.read(authStateChangesProvider.future);
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(userProvider).isLoading, isTrue);
+
+      // Legacy Base64 fallback + lazy migration tetiklenir.
+      controller.add(const UserProfile(fullName: 'Ali Veli', photo64: 'QUJD'));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      var state = container.read(userProvider);
+      expect(state.name, 'Ali Veli');
+      expect(state.photoBytes, [65, 66, 67]);
+      expect(photoRepository.uploads, hasLength(1));
+      expect(userRepository.savedPhotoUrls, hasLength(1));
+      expect(userRepository.savedPhotoUrls.first['photoUrl'],
+          'https://example.com/migrated.jpg');
+
+      // Aynı oturumda ikinci bir legacy yayını tekrar upload tetiklemez.
+      controller.add(const UserProfile(fullName: 'Ali Veli', photo64: 'QUJD'));
+      await Future<void>.delayed(Duration.zero);
+      expect(photoRepository.uploads, hasLength(1));
+
+      // photoUrl gelince fotoğraf NetworkImage'a geçer, legacy bytes temizlenir.
+      controller.add(const UserProfile(
+        fullName: 'Ali Veli',
+        photoUrl: 'https://example.com/migrated.jpg',
+      ));
+      await Future<void>.delayed(Duration.zero);
+      state = container.read(userProvider);
+      expect(state.photoUrl, 'https://example.com/migrated.jpg');
+      expect(state.photoBytes, isNull);
     });
 
-    await container.read(authStateChangesProvider.future);
-    await Future<void>.delayed(Duration.zero);
-    expect(container.read(userProvider).isLoading, isTrue);
+    test('bozuk legacy base64 çökertmez, upload yapmaz ve oturumda tekrar denemez',
+        () async {
+      final controller = StreamController<UserProfile?>();
+      final userRepository = _FakeUserRepository(controller.stream);
+      final photoRepository = _FakeProfilePhotoRepository();
+      final container = buildContainer(
+        userRepository: userRepository,
+        photoRepository: photoRepository,
+      );
+      final subscription = container.listen(userProvider, (_, _) {});
+      addTearDown(() async {
+        subscription.close();
+        await controller.close();
+        container.dispose();
+      });
 
-    controller.add(const UserProfile(fullName: 'Ali Veli', photo64: '!!!bozuk'));
-    await Future<void>.delayed(Duration.zero);
-    var state = container.read(userProvider);
-    expect(state.name, 'Ali Veli');
-    expect(state.photo64, '!!!bozuk');
-    expect(state.photoBytes, isNull);
-    expect(state.isLoading, isFalse);
+      await container.read(authStateChangesProvider.future);
+      await Future<void>.delayed(Duration.zero);
 
-    controller.add(const UserProfile(fullName: 'Ali Veli', photo64: 'QUJD'));
-    await Future<void>.delayed(Duration.zero);
-    state = container.read(userProvider);
-    expect(state.photoBytes, isNotNull);
-    expect(state.photoBytes, [65, 66, 67]);
+      controller.add(const UserProfile(photo64: '!!!bozuk'));
+      await Future<void>.delayed(Duration.zero);
+      var state = container.read(userProvider);
+      expect(state.photoBytes, isNull);
+      expect(photoRepository.uploads, isEmpty);
+
+      // Guard: aynı oturumda geçerli legacy gelse de tekrar denenmez.
+      controller.add(const UserProfile(photo64: 'QUJD'));
+      await Future<void>.delayed(Duration.zero);
+      state = container.read(userProvider);
+      expect(state.photoBytes, [65, 66, 67]);
+      expect(photoRepository.uploads, isEmpty);
+    });
+
+    test('photoUrl varken sadece legacy photo_64 temizlenir (upload yok)',
+        () async {
+      final controller = StreamController<UserProfile?>();
+      final userRepository = _FakeUserRepository(controller.stream);
+      final photoRepository = _FakeProfilePhotoRepository();
+      final container = buildContainer(
+        userRepository: userRepository,
+        photoRepository: photoRepository,
+      );
+      final subscription = container.listen(userProvider, (_, _) {});
+      addTearDown(() async {
+        subscription.close();
+        await controller.close();
+        container.dispose();
+      });
+
+      await container.read(authStateChangesProvider.future);
+      await Future<void>.delayed(Duration.zero);
+
+      controller.add(const UserProfile(
+        fullName: 'Ali Veli',
+        photoUrl: 'https://example.com/existing.jpg',
+        photo64: 'QUJD',
+      ));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      final state = container.read(userProvider);
+      expect(state.photoUrl, 'https://example.com/existing.jpg');
+      expect(state.photoBytes, isNull);
+      expect(photoRepository.uploads, isEmpty);
+      expect(userRepository.clearedLegacy, ['u1']);
+
+      // Tekrar aynı yayın gelirse clear tekrar çağrılmaz.
+      controller.add(const UserProfile(
+        fullName: 'Ali Veli',
+        photoUrl: 'https://example.com/existing.jpg',
+        photo64: 'QUJD',
+      ));
+      await Future<void>.delayed(Duration.zero);
+      expect(userRepository.clearedLegacy, ['u1']);
+    });
+
+    test('uploadProfilePhoto Storage URL kaydeder ve hatayı UI\'a fırlatır',
+        () async {
+      final controller = StreamController<UserProfile?>();
+      final userRepository = _FakeUserRepository(controller.stream);
+      final photoRepository = _FakeProfilePhotoRepository(
+        url: 'https://example.com/new.jpg',
+      );
+      final container = buildContainer(
+        userRepository: userRepository,
+        photoRepository: photoRepository,
+      );
+      final subscription = container.listen(userProvider, (_, _) {});
+      addTearDown(() async {
+        subscription.close();
+        await controller.close();
+        container.dispose();
+      });
+
+      await container.read(authStateChangesProvider.future);
+      await Future<void>.delayed(Duration.zero);
+      controller.add(const UserProfile(fullName: 'Ali Veli'));
+      await Future<void>.delayed(Duration.zero);
+
+      await container
+          .read(userProvider.notifier)
+          .uploadProfilePhoto(Uint8List.fromList([1, 2, 3]));
+      expect(photoRepository.uploads, hasLength(1));
+      expect(userRepository.savedPhotoUrls, hasLength(1));
+      expect(userRepository.savedPhotoUrls.first['photoUrl'],
+          'https://example.com/new.jpg');
+      final state = container.read(userProvider);
+      expect(state.photoUrl, 'https://example.com/new.jpg');
+      expect(state.photoBytes, isNull);
+
+      // Hata fırlatan repository hatayı yutmaz.
+      final failingController = StreamController<UserProfile?>();
+      final failingRepo = _FakeProfilePhotoRepository(error: Exception('ağ'));
+      final failingContainer = buildContainer(
+        userRepository: _FakeUserRepository(failingController.stream),
+        photoRepository: failingRepo,
+      );
+      final failingSub = failingContainer.listen(userProvider, (_, _) {});
+      addTearDown(() async {
+        failingSub.close();
+        await failingController.close();
+        failingContainer.dispose();
+      });
+      await failingContainer.read(authStateChangesProvider.future);
+      await Future<void>.delayed(Duration.zero);
+      await expectLater(
+        failingContainer
+            .read(userProvider.notifier)
+            .uploadProfilePhoto(Uint8List.fromList([1])),
+        throwsA(isA<Exception>()),
+      );
+    });
+  });
+
+  test('ProfilePhotoRepository.detectContentType PNG/WebP/JPEG ayırır', () {
+    final png = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+    final webp = Uint8List.fromList([
+      0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00,
+      0x57, 0x45, 0x42, 0x50,
+    ]);
+    expect(ProfilePhotoRepository.detectContentType(png), 'image/png');
+    expect(ProfilePhotoRepository.detectContentType(webp), 'image/webp');
+    expect(ProfilePhotoRepository.detectContentType(Uint8List.fromList([0xFF, 0xD8])),
+        'image/jpeg');
   });
 
   test('CommunityRepository.memberDocId deterministik ID üretir', () {

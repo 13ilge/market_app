@@ -185,6 +185,8 @@ def main() -> int:
         ("users/alice", {
             "email": {"stringValue": "alice@example.com"},
             "full_name": {"stringValue": "Alice"},
+            # Legacy Base64 alanı: yeni yazım kapalı, mevcut belge temizlenebilmeli.
+            "photo_64": {"stringValue": "LEGACY"},
         }),
         ("users/bob", {
             "email": {"stringValue": "bob@example.com"},
@@ -246,13 +248,43 @@ def main() -> int:
     _check(results, "alice: users/alice oku", "GET", "users/alice", None, "alice", 200)
     _check(results, "bob: users/alice oku", "GET", "users/alice", None, "bob", 403)
     _check(results, "alice: users list", "GET", "users", None, "alice", 403)
-    _check(results, "alice: profil fotosu (name null + photo_64)", "PATCH", "users/alice", {
+    _check(results, "alice: legacy photo_64 dururken name(null)+email güncelle", "PATCH",
+           "users/alice?updateMask.fieldPaths=name&updateMask.fieldPaths=email", {
+               "fields": {
+                   "email": {"stringValue": "alice@example.com"},
+                   "name": {"nullValue": None},
+               },
+           }, "alice", 200)
+    _check(results, "alice: yeni photo_64 yazımı reddedilir", "PATCH",
+           "users/alice?updateMask.fieldPaths=photo_64", {
+               "fields": {"photo_64": {"stringValue": "QUJDRA=="}},
+           }, "alice", 403)
+    _check(results, "alice: photoUrl kaydet + photo_64 temizle", "PATCH", "users/alice", {
         "fields": {
             "email": {"stringValue": "alice@example.com"},
+            "full_name": {"stringValue": "Alice"},
             "name": {"nullValue": None},
-            "photo_64": {"stringValue": "QUJDRA=="},
+            "photoUrl": {"stringValue": "http://example.com/avatar.jpg"},
         },
     }, "alice", 200)
+    _check(results, "alice: data: URL photoUrl reddedilir", "PATCH",
+           "users/alice?updateMask.fieldPaths=photoUrl", {
+               "fields": {
+                   "photoUrl": {"stringValue": "data:image/png;base64,QUJDRA=="},
+               },
+           }, "alice", 403)
+    _check(results, "newbie: photo_64 ile create reddedilir", "PATCH", "users/newbie", {
+        "fields": {
+            "email": {"stringValue": "newbie@example.com"},
+            "photo_64": {"stringValue": "QUJDRA=="},
+        },
+    }, "newbie", 403)
+    _check(results, "newbie: photoUrl ile create kabul edilir", "PATCH", "users/newbie", {
+        "fields": {
+            "email": {"stringValue": "newbie@example.com"},
+            "photoUrl": {"stringValue": "http://example.com/newbie.jpg"},
+        },
+    }, "newbie", 200)
 
     # ---------------------------------------------------------------
     # join_codes & communities

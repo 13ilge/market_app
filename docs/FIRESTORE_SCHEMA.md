@@ -9,7 +9,7 @@ Bu belge **Faz-2 güvenlik kuralları** (`firestore.rules`), index tanımları
 
 | Koleksiyon | Okuyanlar | Yazanlar | Belge ID / Alanlar |
 | --- | --- | --- | --- |
-| `users` | `userProvider` (tek canlı akış), `UserRepository` | `UserRepository` (create, profil fotoğrafı merge) | `{uid}`: `full_name`, `name`, `email`, `created_at`, `last_updated`, `photo_64`, `photoUrl` |
+| `users` | `userProvider` (tek canlı akış), `UserRepository` | `UserRepository` (create, `savePhotoUrl`/`clearLegacyPhoto64`) | `{uid}`: `full_name`, `name`, `email`, `created_at`, `last_updated`, `photoUrl` (tek fotoğraf kaynağı), legacy `photo_64` (yalnızca okunur/temizlenir) |
 | `user_preferences` | `themeProvider` / `ThemeRepository` | `ThemeRepository` | `{uid}`: `user_id`, `is_dark_mode`, `last_updated` |
 | `communities` | `communityProvider`, `CommunityRepository.getCommunity` | `CommunityRepository.createCommunityWithAdmin` (batch), `deleteCommunity` | `{autoId}`: `name`, `join_code`, `created_by` |
 | `join_codes` | `CommunityRepository.findCommunityByJoinCode` | `createCommunityWithAdmin` (batch), `deleteCommunity` | `{6 haneli kod}`: `community_id`, `community_name`, `created_by` |
@@ -27,7 +27,9 @@ Bu belge **Faz-2 güvenlik kuralları** (`firestore.rules`), index tanımları
 
 - `items.communityId` (camelCase) ↔ `activity_logs.community_id` / `community_members.community_id` (snake_case)
 - `UserProfile.fromMap`: `full_name` öncelikli, boşsa `name` fallback; `displayName` getter.
-- `users.photo_64` (Base64, Firestore içinde) hâlâ `#005b-3` Storage göçünü bekliyor.
+- `users.photoUrl` tek fotoğraf kaynağıdır (Firebase Storage indirme URL'si).
+  Legacy `photo_64` yeni yazımlarda kapalıdır; istemci lazy migration ile bir kez
+  Storage'a taşır ve alanı siler (bkz. Bölüm 4).
 - `community_members` belge ID'si artık her yerde `CommunityRepository.memberDocId(communityId, userId)` = `{communityId}_{userId}`.
 
 ## 2. Sorgu / Index Eşlemesi
@@ -58,7 +60,7 @@ Yardımcılar:
 
 | Koleksiyon | Okuma | Yazma |
 | --- | --- | --- |
-| `users/{uid}` | Yalnızca sahibi (`get`); `list` kapalı | Sahibi; `full_name`/`name`/`email`/`photoUrl`/`photo_64` null veya tip/boyut sınırlı (`photo_64` ≤ 750 000) |
+| `users/{uid}` | Yalnızca sahibi (`get`); `list` kapalı | Sahibi; `full_name`/`name`/`email` null veya tip/boyut sınırlı; `photoUrl` ≤ 2048 ve `^https?://` (veya boş); **yeni `photo_64` yazımı kapalı** (create'te hiç olamaz; update'te legacy alan değişmeden durabilir veya `FieldValue.delete()` ile temizlenebilir) |
 | `user_preferences/{uid}` | Yalnızca sahibi; `list` kapalı | Sahibi; `is_dark_mode` bool, `user_id == uid` |
 | `markets`, `categories`, `recipes`, `app_settings` | Oturumlu kullanıcı | `write: false` |
 | `feedbacks`, `usage_stats` | Kapalı | Kapalı |
@@ -76,7 +78,37 @@ Yardımcılar:
 - `activity_logs` ve `items` list sorguları emülatörde `:runQuery` ile doğrulandı
   (üye → 200, üye değil → 403, 10 elemanlı `IN` → 200).
 
-## 4. Veri Göçü (Backfill) ve Cutover
+## 4. Profil Fotoğrafı Storage Sözleşmesi (`storage.rules` — `#005b-3`)
+
+- **Yol:** sabit `profile_photos/{uid}/avatar.jpg` (sürümlü ad yok; her yüklemede
+  `getDownloadURL()` token'ı yenilenir, `NetworkImage` önbelleği kırılır, yetim dosya
+  birikmez).
+- **Kurallar (`storage.rules`):**
+  - `read`: yalnızca sahibi (`request.auth.uid == uid`).
+  - `create, update`: sahibi + boş olmayan dosya + `size <= 2 MB` +
+    `contentType.matches('image/(jpeg|png|webp)')`.
+  - `delete`: sahibi (ayrı kural; `write` tek başına silmeyi kırar).
+  - Diğer tüm yollar reddedilir; `{fileName}` wildcard yok (kotayı şişirecek rastgele
+    dosya adları engellenir).
+- **İstemci akışı:** `ProfilePhotoRepository.uploadProfilePhoto` (magic bytes'tan
+  MIME tespiti + `maxProfilePhotoBytes = 2 MB` ön kontrolü) → `putData` →
+  `getDownloadURL`; `UserNotifier.uploadProfilePhoto` → `UserRepository.savePhotoUrl`
+  (`photoUrl` yaz + `photo_64` sil + `last_updated`).
+- **Lazy client migration:** Firestore'daki `photoUrl` boş/null ve `photo_64` doluysa
+  `UserNotifier` oturum başına **bir kez** decode → Storage'a yükle → `savePhotoUrl`;
+  hata/bozuk Base64'te `debugPrint` + fallback, aynı oturumda tekrar denenmez (sonraki
+  açılışta bir kez daha denenir). `photoUrl` zaten dolu ve `photo_64` duruyorsa upload
+  yapmadan yalnızca `clearLegacyPhoto64` çağrılır.
+- **UI:** `photoUrl` doluysa `NetworkImage(photoUrl)`; değilse legacy `photoBytes`
+  `MemoryImage`; ikisi de yoksa ikon/baş harf. `CircleAvatar.onBackgroundImageError`
+  yalnızca `backgroundImage != null` iken bağlanır.
+- **Emülatör testi:** `tools/storage_rules_smoke.py` — 14/14 (anonim red, sahip
+  upload/read/delete, başka kullanıcı reddi, farklı dosya adı reddi, `text/plain` reddi,
+  >2 MB reddi, PNG güncelleme).
+- **Deploy (kullanıcı tarafında):** `firebase deploy --only storage` (veya
+  `--only firestore:rules,firestore:indexes,storage`). `.firebaserc` yoktur.
+
+## 5. Veri Göçü (Backfill) ve Cutover
 
 `tools/migrate_faz2.py` eski Faz-1 verisini Faz-2 şemasına taşır:
 
@@ -115,9 +147,18 @@ geçişi mutlaka **idempotent backfill (dry-run → apply) → Faz-2 rules/index
 yeni uygulama yayını** sırasıyla, kısa bir cutover/bakım penceresinde yapılmalıdır.
 `firebase deploy` ve prod script çalıştırma kullanıcıya aittir (`.firebaserc` yok).
 
-## 5. Doğrulama Durumu ve Kalan Teknik Borç
+## 6. Doğrulama Durumu ve Kalan Teknik Borç
 
-**Doğrulama (`#005b-2`):**
+**Doğrulama (`#005b-3` sonrası):**
+- `tools/firestore_rules_smoke.py` (Faz-2 + Storage profil kuralları): **81/81 geçti**
+  (`photo_64` yeni yazım reddi, legacy alan dururken güncelleme, `photoUrl` + legacy
+  temizleme, `data:image/...` reddi, create'te `photo_64` reddi dahil).
+- `tools/storage_rules_smoke.py`: **14/14 geçti**.
+- `tools/migrate_faz2_smoke.py`: **46/46 geçti** (değişmedi, yeniden doğrulandı).
+- Dart: `flutter test` **23/23 yeşil**; `flutter analyze` 0 hata (dokunulmayan
+  `todo_list_view.dart`'ta 2 uyarı).
+
+**Eski doğrulama (`#005b-2`):**
 - `tools/firestore_rules_smoke.py` (Faz-2): **76/76 geçti** — anonim erişim reddi,
   kullanıcı izolasyonu, join_codes `get`/`list`, deterministik ID zorlaması, yanlış/doğru
   `join_code`, kendini admin ekleme engeli, `:runQuery` list sorguları (`user_id`,
@@ -134,7 +175,8 @@ yeni uygulama yayını** sırasıyla, kısa bir cutover/bakım penceresinde yap�
 
 | Konu | Durum / Sonraki adım |
 | --- | --- |
-| `users.photo_64` Firestore içinde Base64 | `#005b-3`: Firebase Storage + `storage.rules` + `photoUrl` tekilleştirmesi |
+| Storage rules + Firestore `photo_64` kilidi deploy | Kullanıcı tarafında: `firebase deploy --only storage` + firestore rules/indexes; emülatörde doğrulandı |
+| Pasif hesapların legacy `photo_64` alanı | Lazy client migration yalnızca kullanıcı giriş yapınca çalışır; hiç giriş yapmayan hesaplarda alan kalır (doküman notu; ayrı Admin script yok) |
 | Rules/index deploy ve prod backfill | Kullanıcı tarafında, cutover sırası yukarıda; bu ortamda yalnızca emülatör testi yapıldı |
 | Gerçek cihaz/Firebase runtime doğrulaması | Yapılmadı (Auth akışı, arka plan servisi, bildirimler, gerçek Firestore) |
 | Client seed (`SEED_FIRESTORE`) | Faz-2'de katalog `write:false`; seed Admin SDK/Console ile yapılmalı |

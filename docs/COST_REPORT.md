@@ -105,3 +105,19 @@ listesinin bir kısmı kapandı. Bu turdaki yeni tercihlerin maliyet muhasebesi:
   `todo_list_view.dart` 2 uyarı.
 - **Sıradaki adım:** `#005b-3` — `photo_64` → Firebase Storage + `storage.rules` +
   `photoUrl` tekilleştirmesi.
+
+## 5. Güncelleme — `#005b-3` (Storage Göçü) Sonrası Karar Maliyetleri
+
+| Karar / Görev | Seçilen Yol | Kazancımız | Feragat Ettiğimiz (Maliyet / Risk) | Alternatif Seçenek | Alternatifi Seçsek Ne Olurdu? (Karşı-Olgusal) | Geri Dönüş Maliyeti |
+| --- | --- | --- | --- | --- | --- | --- |
+| **15. Profil fotoğrafı Storage yolu** | `photo_64` Base64 yerine Firebase Storage `profile_photos/{uid}/avatar.jpg` (sabit yol) + `photoUrl`; `storage.rules`: sahip-only okuma/yazma/silme, `image/(jpeg\|png\|webp)`, ≤2 MB, diğer yollar red | Firestore belgesi 1 MB limitinden ve Base64 şişkinliğinden kurtulur; yeni yüklemede download token yenilenir (`NetworkImage` önbelleği kırılır), yetim dosya birikmez; rastgele dosya adı/kota şişirme kapalı; 14/14 storage smoke + 81/81 firestore smoke | Storage eklenti/emülatör bağımlılığı ve ilk yüklemede `firebase_storage` runtime doğrulaması yok (gerçek cihaz testi yapılmadı); `storage.rules` + Firestore `photo_64` kilidi deploy edilene kadar eski DB'de alanlar karışık kalabilir; sabit yol eski dosyanın üzerine yazar (geri dönüşü/versiyonlama yok) | Sürümlü dosya adı + eski dosyayı silme veya `photo_64` Base64'te kalmak | Sürümlü ad + silme yetim dosyaları temizlerdi ama iki adımlı hata yönetimi ve token/silme yarışı getirirdi; Base64'te kalmak Firestore 1 MB limitine yakın risk, maliyet ve mobil ağ yükü demekti | **Düşük** — repo/UI değişikliği ve eski `photoUrl`'in geri döndürülmesi; storage dosyaları kalır |
+| **16. Legacy `photo_64` geçişi ve Firestore kilidi** | Lazy client migration: `photoUrl` boş + `photo_64` doluysa oturum başına bir kez decode → Storage upload → `savePhotoUrl` (photoUrl + `photo_64` delete); `photoUrl` doluysa yalnızca `clearLegacyPhoto64`; Firestore `users` kuralı yeni `photo_64` yazımını kapatır, legacy alan dururken diğer güncellemeleri ve silmeyi açar; `photoUrl` `^https?://` | Ağır Admin Storage scripti gerekmez; kullanıcı bir kez giriş yapınca fotoğrafı otomatik taşınır; yeni Base64 yazımı 403; legacy belge bozulmadan diğer alanlar güncellenebilir | Pasif (hiç giriş yapmayan) hesapların `photo_64` alanı kalır; bozuk Base64/ağ hatasında o oturumda tekrar denenmez (sonraki açılışta bir kez); gizli Base64 sızıntısı `photoUrl` kuralıyla değil yalnızca yeni yazım kilidiyle engellenir; gerçek cihazda Storage upload/download testi yok | Admin REST/Storage scripti ile toplu taşıma veya `photo_64` iznini bir süre daha açık tutmak | Toplu script pasif hesapları da temizlerdi ama ayrı Storage auth/token altyapısı ve çalıştırma riski ister; `photo_64` iznini açık tutmak yeni Base64 yazımına ve Firestore 1 MB riskinin dönmesine izin verirdi | **Orta** — `photo_64` alanını geri yazmak rules + repo değişikliği ister; Storage URL'leri istemci migrasyonuyla geri alınabilir |
+
+**Güncel borç durumu (`#005b-3` sonrası):** Profil fotoğrafı Storage + `storage.rules`
+tamamlandı; `firestore.rules` (users `photo_64` kilidi + `photoUrl` doğrulaması) güncel;
+açık kalanlar: prod deploy/cutover (storage rules + firestore rules/indexes + yeni app),
+pasif hesapların legacy `photo_64` alanı, gerçek cihaz/Storage runtime doğrulaması,
+seed Admin SDK notu, `autoStart: true` foreground bildirimi, `activity_logs` ilk 10 grup
+sınırı, dokunulmayan `todo_list_view.dart` 2 uyarı. Sıradaki öneri: ürün özellikleri
+(`#006` Tarif → Liste, `#007` harita BottomSheet, `#008` gelişmiş liste UX) veya
+kullanıcının yeni önceliği.
