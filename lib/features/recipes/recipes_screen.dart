@@ -29,7 +29,10 @@ class RecipesScreen extends ConsumerWidget {
           return ListView.builder(
             padding: const EdgeInsets.all(10),
             itemCount: recipes.length,
-            itemBuilder: (context, index) => _RecipeCard(recipe: recipes[index]),
+            itemBuilder: (context, index) => _RecipeCard(
+              key: ValueKey(recipes[index].id),
+              recipe: recipes[index],
+            ),
           );
         },
       ),
@@ -38,7 +41,7 @@ class RecipesScreen extends ConsumerWidget {
 }
 
 class _RecipeCard extends ConsumerStatefulWidget {
-  const _RecipeCard({required this.recipe});
+  const _RecipeCard({super.key, required this.recipe});
 
   final Recipe recipe;
 
@@ -224,7 +227,10 @@ class _RecipeCardState extends ConsumerState<_RecipeCard> {
                       title: Text(ingredient),
                       subtitle:
                           alreadyInList ? const Text("Listede var") : null,
-                      onChanged: (alreadyInList || listLoading || _isAdding)
+                      onChanged: (alreadyInList ||
+                              listLoading ||
+                              _isAdding ||
+                              hasListError)
                           ? null
                           : (checked) {
                               setState(() {

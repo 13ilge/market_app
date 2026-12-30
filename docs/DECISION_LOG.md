@@ -18,7 +18,8 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | ADR-009 | 2026-12-30 | #005b-1 Repository katmanı (features + providers, services hariç), Riverpod `StreamProvider.autoDispose(.family)`, `userProvider` canlı akış + `photoBytes`, `_deleteCommunity` sırası (`items → community_members → communities`), `AuthScreen` `FirebaseException` | Neon | REVİZYONLU ONAY | UI/provider'lardan doğrudan Firestore erişimi kalkar; test edilebilirlik artar; topluluk silme yarıda kalırsa yetim belge riski azalır; `userProvider` tek canlı veri kaynağı olur | Uygulandı, KABUL EDİLDİ |
 | ADR-010 | 2026-12-30 | #005b-2 Faz-2 katı kurallar: deterministik `community_members/{cid}_{uid}`, `join_codes/{code}`, `exists()` üyelik izolasyonu, atomik `WriteBatch` topluluk kurulumu, silme sırası `items → join_codes → members (kurucu sonda) → communities`, `migrate_faz2.py` backfill + cutover planı, `background_service` `whereIn <= 10` | Neon | REVİZYONLU ONAY | Faz-1'deki oturumlu geniş okuma ve `join_code` tarama açığı kapanır; veri göçü idempotent script ve emülatör testleriyle güvenceye alınır; cutover breaking olduğu için sırası dokümante edilir | Uygulandı, KABUL EDİLDİ |
 | ADR-011 | 2026-12-30 | #005b-3 Profil fotoğrafı `photo_64` → Storage `profile_photos/{uid}/avatar.jpg` + `storage.rules` + `photoUrl` tek kaynak; lazy client migration (tek deneme guard, `photoUrl` varsa yalnızca temizleme); Firestore `users` yeni `photo_64` yazımı kapalı + `photoUrl` `^https?://` | Neon | REVİZYONLU ONAY | Firestore 1 MB limiti/Base64 şişkinliği biter; fotoğraf sahip-only Storage kurallarıyla korunur; legacy alan bozulmadan temizlenebilir; sabit yol token yenilemesi ve yetim dosya birikmemesi sağlar | Uygulandı, KABUL EDİLDİ |
-| ADR-012 | 2026-12-30 | #006 Tarif → Liste köprüsü: inline seçmeli malzemeler (`_deselectedKeys` ile seçim korunur), Türkçe-duyarlı normalize + aktif (`isDone == false`) listede dedup, `TodoService.addMissingIngredients` (tek `getUser`, `{added, skipped, failed}`, ilk hatada kesme), manuel `addTodo` değişmedi | Neon | REVİZYONLU ONAY | Kullanıcı seçerek ekler, listede olanlar otomatik pasifleşir; eşzamanlı kullanıcı yarışında tam atomik dedup bilinçli feragat (best-effort istemci) | Uygulandı (teslim) |
+| ADR-012 | 2026-12-30 | #006 Tarif → Liste köprüsü: inline seçmeli malzemeler (`_deselectedKeys` ile seçim korunur), Türkçe-duyarlı normalize + aktif (`isDone == false`) listede dedup, `TodoService.addMissingIngredients` (tek `getUser`, `{added, skipped, failed}`, ilk hatada kesme), manuel `addTodo` değişmedi | Neon | REVİZYONLU ONAY | Kullanıcı seçerek ekler, listede olanlar otomatik pasifleşir; eşzamanlı kullanıcı yarışında tam atomik dedup bilinçli feragat (best-effort istemci) | Uygulandı, KABUL EDİLDİ |
+| ADR-013 | 2026-12-30 | #007 Etkileşimli Market BottomSheet: `MarketInfoSheet` (salt-okunur eksik Market ürünleri özeti + mesafe + koordinat kopyalama), `formatDistance` saf yardımcı, marker `onTap`, izin korumalı `myLocationEnabled`, `onMapCreated`/`dispose` yaşam döngüsü, `mapToolbarEnabled: true`; `url_launcher` ve hızlı tikleme ertelendi | Neon | REVİZYONLU ONAY | Haritasız/Firebase'siz test edilebilir sheet; konum izni yokken güvenli harita; paketsiz yol tarifi yaklaşımı bilinçli feragat | Uygulandı (teslim) |
 
 ## Aktif Görevler
 
@@ -34,7 +35,8 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | #005b-1 | P1 | Repository katmanı (`lib/repositories/`), provider'lar + ekranların Firestore'dan arındırılması, `userProvider` hizalaması, `_deleteCommunity` silme sırası, `AuthScreen` `FirebaseException` | KABUL EDİLDİ | Neon revizyonlu onay: `StreamProvider.autoDispose(.family)`, lazy Firestore, dokunulan dosyalarda 0 analyze sorunu |
 | #005b-2 | P1 | Faz-2 şema & katı kurallar: `community_members/{communityId}_{uid}`, `join_codes/{code}` + backfill, `exists()` kuralları, geçici `!exists` dalının kaldırılması, `background_service` `whereIn <= 10` | KABUL EDİLDİ | Neon revizyonlu onay: atomik batch, join_code alanı, join_codes getAfter kuralları, 10 lookup sınırı, `migrate_faz2.py` (dry-run/apply/idempotent), emülatör testleri |
 | #005b-3 | P1 | `photo_64` → Firebase Storage + `storage.rules` + `photoUrl` tekilleştirmesi + lazy migration + `users` yeni `photo_64` kilidi | KABUL EDİLDİ | Neon revizyonlu onay: sabit avatar yolu, create/update ayrı storage kuralları, lazy migration tetikleyicisi Firestore alanları, `photoUrl` http(s) doğrulaması, emülatör smoke |
-| #006 | P2 | P2.1 Tarif → Liste köprüsü (seçmeli ekleme + deduplication) | UYGULANDI (TESLİM) | Neon revizyonlu onay: inline CheckboxListTile, `_deselectedKeys`, Türkçe-duyarlı folding, aktif liste dedup, tek `getUser`, `{added, skipped, failed}` |
+| #006 | P2 | P2.1 Tarif → Liste köprüsü (seçmeli ekleme + deduplication) | KABUL EDİLDİ | Neon revizyonlu onay: inline CheckboxListTile, `_deselectedKeys`, Türkçe-duyarlı folding, aktif liste dedup, tek `getUser`, `{added, skipped, failed}` |
+| #007 | P2 | P2.2 Etkileşimli market haritası: marker tap -> `MarketInfoSheet` (mesafe, koordinat kopyalama, eksik Market ürünleri özeti), izin/yaşam döngüsü korumaları | UYGULANDI (TESLİM) | Neon revizyonlu onay: paketsiz yol tarifi, `distanceMeters` parametresi, normalize kategori filtresi, `myLocationEnabled` izin guard, `onMapCreated`/`dispose` düzeltmeleri, satır içi "Kopyalandı" |
 | #007 | P2 | P2.2 Etkileşimli market haritası (BottomSheet) | Öneri | Bekliyor |
 | #008 | P2 | P2.3 Gelişmiş liste UX (kategori, miktar, bütçe, sık alınanlar) | Öneri | Bekliyor |
 
@@ -60,7 +62,9 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | #008 | DANIŞMA | #005b-3 photo_64 -> Storage + storage.rules + photoUrl tekilleştirmesi + lazy migration planı | REVİZYONLU ONAY: sabit `profile_photos/{uid}/avatar.jpg`; `storage.rules` create/update+delete ayrı, sahip-only, 2 MB, jpeg/png/webp; Firestore users `photo_64` yeni yazımı kapalı, legacy silme/diğer alan güncellemeleri açık, `photoUrl` `^https?://`; lazy migration tetikleyicisi Firestore `profile.photoUrl`/`photo64`, tek deneme guard; `photoBytes` yalnızca legacy fallback; emülatör storage smoke |
 | #008 | TESLİM | #005b-3 uygulandı; analyze 0 hata, test 23/23, firestore smoke 81/81, storage smoke 14/14, migration smoke 46/46 | KABUL EDİLDİ; kullanıcı onayıyla #005b-1/2/3 push edildi |
 | #009 | DANIŞMA | #006 Tarif → Liste köprüsü planı (seçmeli checkbox, dedup, service sonucu, testler) | REVİZYONLU ONAY: inline CheckboxListTile + `_deselectedKeys`; eksikler seçili; yalnızca `isDone == false` aktif dedup; Türkçe-duyarlı normalize + boşluk sıkıştırma; `valueOrNull` yoksa `watchItems.first.timeout(5s)` ve hata fırlatma; manuel `addTodo` değişmez; tek `getUser`; `{added, skipped, failed}` ilk hatada kesme; testler + push onayı |
-| #009 | TESLİM | #006 uygulandı; analyze 0 hata, test 38/38 yeşil, commit push edildi | (rapor gönderildi) |
+| #009 | TESLİM | #006 uygulandı; analyze 0 hata, test 38/38 yeşil, commit push edildi | KABUL EDİLDİ; 2 mikro not #007 commit'ine dahil edildi (`ValueKey(recipe.id)`, `hasListError` checkbox kilidi) |
+| #010 | DANIŞMA | #007 Etkileşimli Market Haritası BottomSheet planı (sheet içeriği, paketsiz yol tarifi, yaşam döngüsü, testler) | REVİZYONLU ONAY: read-only özet, paketsiz kapsam (`mapToolbarEnabled` + koordinat kopyalama), `MarketInfoSheet` doğrudan `distanceMeters` alır, `IngredientMatcher.normalize` kategori filtresi, `myLocationEnabled` yalnızca izinle, `onMapCreated`/`dispose` düzeltmeleri, satır içi "Kopyalandı", `formatDistance` yuvarlama sonrası eşik, testler |
+| #010 | TESLİM | #007 uygulandı; analyze 0 hata, test 47/47 yeşil | (rapor gönderildi; push için kullanıcı teyidi bekleniyor) |
 
 ## Firestore Bileşik Index Notları (#002)
 
@@ -251,6 +255,35 @@ konum sorgusu `try/catch` içinde loglanır (servis çökmez, sorgu sonucu boş 
 - `flutter analyze lib test`: **0 hata**, 2 uyarı (dokunulmayan `todo_list_view.dart`).
 - `COST_REPORT.md` §6 (#006 karar satırı), `DECISION_LOG.md` (`#002b` ve
   `#005b-1/2/3` KABUL EDİLDİ, ADR-012, #009) güncellendi. Tek commit + push.
+
+### 2026-12-30, #007 sonrası
+
+- `lib/utils/distance_formatter.dart`: `formatDistance(double? meters)` —
+  null/NaN/infinity/negatif → `'—'`; yuvarlama sonrası `<1000` → `'X m'`;
+  `>=1000` → `'X,Y km'` (virgül).
+- `lib/features/map/market_info_sheet.dart`: `MarketInfoSheet` (ConsumerStatefulWidget) —
+  başlık, mesafe (`distanceMeters == null` → "Konum bilgisi yok"), koordinat satırı,
+  "Kopyala" → satır içi "Kopyalandı" + check ikonu; eksik ürünler `todoStreamProvider`
+  üzerinden `isDone == false` + `IngredientMatcher.normalize(category) == 'market'`;
+  loading/error/boş/uzun liste (Flexible + SingleChildScrollView, maxHeight %70).
+  `geolocator`/harita/platform kanalı bağımlılığı yok (kopyalama hariç, testte mock).
+- `lib/features/map/map_screen.dart`: `_position`, `_hasLocationPermission`
+  (`myLocationEnabled`/`myLocationButtonEnabled` yalnızca izinle), marker `onTap` →
+  tıklama anında `Geolocator.distanceBetween` + `MarketInfoSheet`, `mapToolbarEnabled:
+  true`, `onMapCreated` mounted guard + konum varsa kamerayı taşıma, `dispose()`
+  `controller?.dispose()`, `_determinePosition` try/catch + mounted kontrolleri,
+  yenile FAB `tooltip: 'Yenile'` → `_loadMarkets()` + `_determinePosition()` (konum
+  yoksa sabit başlangıca geri atmaz).
+- `#006` mikro notları: `_RecipeCard(key: ValueKey(recipes[index].id))`,
+  `CheckboxListTile.onChanged` kilidine `hasListError` eklendi.
+- `background_service.dart`: kanonik `'Market'` sorgusu yorumu (#007).
+- Testler: `test/distance_formatter_test.dart` (10 senaryo) ve
+  `test/market_info_sheet_test.dart` (başlık/mesafe/kopyalama mock'u, km/null,
+  normalize kategori filtresi, boş/loading/error, 20 ürün taşma kontrolü) eklendi.
+  Toplam `flutter test` **47/47 yeşil**.
+- `flutter analyze lib test`: **0 hata**, 2 uyarı (dokunulmayan `todo_list_view.dart`).
+- `COST_REPORT.md` §7 (#007 karar satırı), `DECISION_LOG.md` (`#006`/`#009` KABUL
+  EDİLDİ, ADR-013, #010) güncellendi. Push için kullanıcı teyidi bekleniyor.
 
 ## #005a / #005b İçin Teknik Notlar (Neon, #004 sonrası)
 

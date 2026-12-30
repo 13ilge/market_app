@@ -335,6 +335,7 @@ StreamSubscription<Position> _listenNearbyMarkets(
       final snapshot = await FirebaseFirestore.instance
           .collection('items')
           .where('communityId', whereIn: chunk)
+          // Kanonik kategori adı 'Market'; UI tarafı normalize eşleştirir (#007).
           .where('category', isEqualTo: 'Market')
           .where('isDone', isEqualTo: false)
           .limit(1)
