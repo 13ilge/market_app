@@ -19,7 +19,8 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | ADR-010 | 2026-12-30 | #005b-2 Faz-2 katı kurallar: deterministik `community_members/{cid}_{uid}`, `join_codes/{code}`, `exists()` üyelik izolasyonu, atomik `WriteBatch` topluluk kurulumu, silme sırası `items → join_codes → members (kurucu sonda) → communities`, `migrate_faz2.py` backfill + cutover planı, `background_service` `whereIn <= 10` | Neon | REVİZYONLU ONAY | Faz-1'deki oturumlu geniş okuma ve `join_code` tarama açığı kapanır; veri göçü idempotent script ve emülatör testleriyle güvenceye alınır; cutover breaking olduğu için sırası dokümante edilir | Uygulandı, KABUL EDİLDİ |
 | ADR-011 | 2026-12-30 | #005b-3 Profil fotoğrafı `photo_64` → Storage `profile_photos/{uid}/avatar.jpg` + `storage.rules` + `photoUrl` tek kaynak; lazy client migration (tek deneme guard, `photoUrl` varsa yalnızca temizleme); Firestore `users` yeni `photo_64` yazımı kapalı + `photoUrl` `^https?://` | Neon | REVİZYONLU ONAY | Firestore 1 MB limiti/Base64 şişkinliği biter; fotoğraf sahip-only Storage kurallarıyla korunur; legacy alan bozulmadan temizlenebilir; sabit yol token yenilemesi ve yetim dosya birikmemesi sağlar | Uygulandı, KABUL EDİLDİ |
 | ADR-012 | 2026-12-30 | #006 Tarif → Liste köprüsü: inline seçmeli malzemeler (`_deselectedKeys` ile seçim korunur), Türkçe-duyarlı normalize + aktif (`isDone == false`) listede dedup, `TodoService.addMissingIngredients` (tek `getUser`, `{added, skipped, failed}`, ilk hatada kesme), manuel `addTodo` değişmedi | Neon | REVİZYONLU ONAY | Kullanıcı seçerek ekler, listede olanlar otomatik pasifleşir; eşzamanlı kullanıcı yarışında tam atomik dedup bilinçli feragat (best-effort istemci) | Uygulandı, KABUL EDİLDİ |
-| ADR-013 | 2026-12-30 | #007 Etkileşimli Market BottomSheet: `MarketInfoSheet` (salt-okunur eksik Market ürünleri özeti + mesafe + koordinat kopyalama), `formatDistance` saf yardımcı, marker `onTap`, izin korumalı `myLocationEnabled`, `onMapCreated`/`dispose` yaşam döngüsü, `mapToolbarEnabled: true`; `url_launcher` ve hızlı tikleme ertelendi | Neon | REVİZYONLU ONAY | Haritasız/Firebase'siz test edilebilir sheet; konum izni yokken güvenli harita; paketsiz yol tarifi yaklaşımı bilinçli feragat | Uygulandı (teslim) |
+| ADR-013 | 2026-12-30 | #007 Etkileşimli Market BottomSheet: `MarketInfoSheet` (salt-okunur eksik Market ürünleri özeti + mesafe + koordinat kopyalama), `formatDistance` saf yardımcı, marker `onTap`, izin korumalı `myLocationEnabled`, `onMapCreated`/`dispose` yaşam döngüsü, `mapToolbarEnabled: true`; `url_launcher` ve hızlı tikleme ertelendi | Neon | REVİZYONLU ONAY | Haritasız/Firebase'siz test edilebilir sheet; konum izni yokken güvenli harita; paketsiz yol tarifi yaklaşımı bilinçli feragat | Uygulandı, KABUL EDİLDİ |
+| ADR-014 | 2026-12-30 | #008a Şemasız liste UX: arama + kategori ChoiceChip + "Tamamlananları gizle" + onaylı toplu "Tamamlananları Temizle" (`TodoRepository.deleteItems` 400'lük batch, `TodoService.clearCompleted` yalnızca AsyncData/taze okuma), tekil toggle/delete hata SnackBar'ları, topluluk değişiminde filtre sıfırlama, kalan 2 analyze uyarısının temizliği | Neon | REVİZYONLU ONAY | Kullanıcı listeyi arayıp filtreleyebilir ve tamamlananları toplu temizleyebilir; tüm repoda analyze 0 sorun; #008b şema/rules değişikliği ayrı danışmaya bırakıldı | Uygulandı, KABUL EDİLDİ (3 mikro not kapatıldı) |
 
 ## Aktif Görevler
 
@@ -36,9 +37,9 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | #005b-2 | P1 | Faz-2 şema & katı kurallar: `community_members/{communityId}_{uid}`, `join_codes/{code}` + backfill, `exists()` kuralları, geçici `!exists` dalının kaldırılması, `background_service` `whereIn <= 10` | KABUL EDİLDİ | Neon revizyonlu onay: atomik batch, join_code alanı, join_codes getAfter kuralları, 10 lookup sınırı, `migrate_faz2.py` (dry-run/apply/idempotent), emülatör testleri |
 | #005b-3 | P1 | `photo_64` → Firebase Storage + `storage.rules` + `photoUrl` tekilleştirmesi + lazy migration + `users` yeni `photo_64` kilidi | KABUL EDİLDİ | Neon revizyonlu onay: sabit avatar yolu, create/update ayrı storage kuralları, lazy migration tetikleyicisi Firestore alanları, `photoUrl` http(s) doğrulaması, emülatör smoke |
 | #006 | P2 | P2.1 Tarif → Liste köprüsü (seçmeli ekleme + deduplication) | KABUL EDİLDİ | Neon revizyonlu onay: inline CheckboxListTile, `_deselectedKeys`, Türkçe-duyarlı folding, aktif liste dedup, tek `getUser`, `{added, skipped, failed}` |
-| #007 | P2 | P2.2 Etkileşimli market haritası: marker tap -> `MarketInfoSheet` (mesafe, koordinat kopyalama, eksik Market ürünleri özeti), izin/yaşam döngüsü korumaları | UYGULANDI (TESLİM) | Neon revizyonlu onay: paketsiz yol tarifi, `distanceMeters` parametresi, normalize kategori filtresi, `myLocationEnabled` izin guard, `onMapCreated`/`dispose` düzeltmeleri, satır içi "Kopyalandı" |
-| #007 | P2 | P2.2 Etkileşimli market haritası (BottomSheet) | Öneri | Bekliyor |
-| #008 | P2 | P2.3 Gelişmiş liste UX (kategori, miktar, bütçe, sık alınanlar) | Öneri | Bekliyor |
+| #007 | P2 | P2.2 Etkileşimli market haritası: marker tap -> `MarketInfoSheet` (mesafe, koordinat kopyalama, eksik Market ürünleri özeti), izin/yaşam döngüsü korumaları | KABUL EDİLDİ | Neon revizyonlu onay: paketsiz yol tarifi, `distanceMeters` parametresi, normalize kategori filtresi, `myLocationEnabled` izin guard, `onMapCreated`/`dispose` düzeltmeleri, satır içi "Kopyalandı" |
+| #008a | P2 | P2.3a Şemasız liste UX: arama, kategori filtresi, tamamlanan gizleme, onaylı toplu tamamlanan temizleme, tekil hata SnackBar'ları, topluluk değişiminde filtre sıfırlama, 2 analyze uyarısının temizliği | KABUL EDİLDİ | Neon revizyonlu onay: ChoiceChip + FilterChip, 400'lük batch, `clearCompleted` yalnızca AsyncData/taze okuma, oturumsuz StateError, `activity_logs` yazılmaz; mikro notlar (arama temizle ikonu, silinen kategori state'i, boş ID savunması) kapatıldı |
+| #008b | P2 | P2.3b Şema + rules gerektiren liste UX: miktar/birim, fiyat/bütçe, sık alınanlar (ayrı danışma + migration planı) | Öneri | Bekliyor (ayrı `[DANISMA #012]`) |
 
 ## Danışma Geçmişi
 
@@ -64,7 +65,9 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | #009 | DANIŞMA | #006 Tarif → Liste köprüsü planı (seçmeli checkbox, dedup, service sonucu, testler) | REVİZYONLU ONAY: inline CheckboxListTile + `_deselectedKeys`; eksikler seçili; yalnızca `isDone == false` aktif dedup; Türkçe-duyarlı normalize + boşluk sıkıştırma; `valueOrNull` yoksa `watchItems.first.timeout(5s)` ve hata fırlatma; manuel `addTodo` değişmez; tek `getUser`; `{added, skipped, failed}` ilk hatada kesme; testler + push onayı |
 | #009 | TESLİM | #006 uygulandı; analyze 0 hata, test 38/38 yeşil, commit push edildi | KABUL EDİLDİ; 2 mikro not #007 commit'ine dahil edildi (`ValueKey(recipe.id)`, `hasListError` checkbox kilidi) |
 | #010 | DANIŞMA | #007 Etkileşimli Market Haritası BottomSheet planı (sheet içeriği, paketsiz yol tarifi, yaşam döngüsü, testler) | REVİZYONLU ONAY: read-only özet, paketsiz kapsam (`mapToolbarEnabled` + koordinat kopyalama), `MarketInfoSheet` doğrudan `distanceMeters` alır, `IngredientMatcher.normalize` kategori filtresi, `myLocationEnabled` yalnızca izinle, `onMapCreated`/`dispose` düzeltmeleri, satır içi "Kopyalandı", `formatDistance` yuvarlama sonrası eşik, testler |
-| #010 | TESLİM | #007 uygulandı; analyze 0 hata, test 47/47 yeşil | (rapor gönderildi; push için kullanıcı teyidi bekleniyor) |
+| #010 | TESLİM | #007 uygulandı; analyze 0 hata, test 47/47 yeşil | KABUL EDİLDİ; kullanıcı "devam" onayıyla 5e22790 push edildi |
+| #011 | DANIŞMA | #008a şemasız liste UX + 2 uyarı temizliği planı | REVİZYONLU ONAY: yatay kategori ChoiceChip + "Tamamlananları gizle"; onaylı toplu temizleme (400'lük batch, activity_log yok, oturumsuz StateError); tekil toggle/delete hata SnackBar'ları; boş liste metni "Sağ üstten"; topluluk değişiminde filtre sıfırlama; görünmeyen kategori filtresinin düşmesi; `clearCompleted` yalnızca AsyncData/taze okuma; `#008b` ayrı danışma; push yok |
+| #011 | TESLİM | #008a uygulandı; analyze 0 sorun (0 error / 0 warning / 0 info), test 68/68 yeşil | KABUL EDİLDİ; 3 mikro not aynı commit'e alındı (arama temizle yalnızca aramayı sıfırlar + test, silinen kategori state'i `ref.listen` ile temizlenir + test, `deleteItems` boş ID filtresi) |
 
 ## Firestore Bileşik Index Notları (#002)
 
@@ -284,6 +287,38 @@ konum sorgusu `try/catch` içinde loglanır (servis çökmez, sorgu sonucu boş 
 - `flutter analyze lib test`: **0 hata**, 2 uyarı (dokunulmayan `todo_list_view.dart`).
 - `COST_REPORT.md` §7 (#007 karar satırı), `DECISION_LOG.md` (`#006`/`#009` KABUL
   EDİLDİ, ADR-013, #010) güncellendi. Push için kullanıcı teyidi bekleniyor.
+
+### 2026-12-30, #008a sonrası
+
+- `lib/utils/todo_filter.dart`: `TodoFilter.extractCategories` (boşları at, normalize
+  tekilleştir, ilk orijinali koru) ve `TodoFilter.filterTodos` (title/addedBy arama,
+  normalize kategori, `hideCompleted`, sıra korunur).
+- `lib/repositories/todo_repository.dart`: `deleteItems(List<String> ids)` — boş liste
+  erken dönüş, `toSet()` tekilleştirme, 400'lük `WriteBatch` parçaları.
+- `lib/providers/todo_provider.dart`: `TodoService.clearCompleted()` — oturum yoksa
+  `StateError`; `todoStreamProvider` yalnızca `AsyncData<List<TodoItem>>` iken güncel
+  kabul edilir, aksi halde `watchItems(communityId).first.timeout(5 sn)`; yalnızca
+  `isDone && id.isNotEmpty` ID'ler silinir; `activity_logs` yazılmaz; hata yutulmaz.
+- `lib/features/home/todo_list_view.dart` (ConsumerStatefulWidget): arama alanı +
+  temizle ikonu; yatay kategori `ChoiceChip`'leri ("Tümü" + kategoriler); "Tamamlananları
+  gizle" `FilterChip`; "Tamamlananları Temizle" onay dialogu + `_isClearing` kilidi +
+  SnackBar (`0` için "Silinecek tamamlanan ürün bulunamadı."); boş filtre mesajı +
+  "Filtreleri temizle"; boş liste "Liste boş. Sağ üstten ekle!"; topluluk değişiminde
+  `ref.listen` ile arama/kategori/hideCompleted sıfırlama; seçili kategorinin son ürünü
+  silinince `effectiveCategory=null`; tekil toggle/delete `try/catch` + mounted +
+  SnackBar; kullanılmayan `todoService` ve `_getCategoryIcon` kaldırıldı.
+- Testler: `test/todo_filter_test.dart`, `test/todo_service_test.dart` (clearCompleted
+  senaryoları), `test/todo_list_view_test.dart` eklendi. Toplam `flutter test`
+  **69/69 yeşil** (mikro not testleri dahil).
+- Neon #011 kabul mikro notları: arama `X` ikonu yalnızca aramayı temizler
+  (`_clearSearch`; kategori/gizleme korunur + test); `ref.listen(todoStreamProvider)`
+  ile artık var olmayan `_selectedCategory` state'ten temizlenir (+ "kategori geri
+  gelince otomatik filtreleme yok" testi); `TodoRepository.deleteItems` boş ID'leri
+  filtreler.
+- `flutter analyze` (tüm proje): **0 error / 0 warning / 0 info**.
+- `COST_REPORT.md` §8 (#008a karar satırı), `DECISION_LOG.md` (kopya #007 satırı
+  temizlendi; #007/#010 KABUL EDİLDİ; ADR-014; #008a/#008b; #011) güncellendi.
+  Push için kullanıcı teyidi bekleniyor.
 
 ## #005a / #005b İçin Teknik Notlar (Neon, #004 sonrası)
 

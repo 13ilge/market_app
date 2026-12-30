@@ -48,12 +48,19 @@ class _FakeUserRepository extends UserRepository {
 }
 
 class _FakeTodoRepository extends TodoRepository {
-  _FakeTodoRepository({this.items = const [], this.failOnAddIndex});
+  _FakeTodoRepository({
+    this.items = const [],
+    this.failOnAddIndex,
+    this.failDeleteItems = false,
+  });
 
   final List<TodoItem> items;
   final int? failOnAddIndex;
+  final bool failDeleteItems;
   final List<TodoItem> addedItems = [];
   final List<Map<String, String>> activityLogs = [];
+  final List<String> deletedIds = [];
+  int deleteItemsCalls = 0;
   int watchCalls = 0;
 
   @override
@@ -83,6 +90,15 @@ class _FakeTodoRepository extends TodoRepository {
       'user_name': userName,
       'item_title': itemTitle,
     });
+  }
+
+  @override
+  Future<void> deleteItems(List<String> ids) async {
+    deleteItemsCalls++;
+    if (failDeleteItems) {
+      throw Exception('firestore delete failed');
+    }
+    deletedIds.addAll(ids);
   }
 }
 
@@ -253,5 +269,119 @@ void main() {
     expect(result.skipped, 2);
     expect(result.failed, 0);
     expect(todoRepository.addedItems, isEmpty);
+  });
+
+  group('clearCompleted', () {
+    test('yalnızca tamamlananları siler, activity_logs yazmaz', () async {
+      final todoRepository = _FakeTodoRepository(items: [
+        TodoItem(
+          id: 'd1',
+          title: 'Süt',
+          category: 'Market',
+          communityId: 'u1',
+          isDone: true,
+        ),
+        TodoItem(
+          id: 'a1',
+          title: 'Ekmek',
+          category: 'Market',
+          communityId: 'u1',
+        ),
+        TodoItem(
+          id: 'd2',
+          title: 'Yoğurt',
+          category: 'Market',
+          communityId: 'u1',
+          isDone: true,
+        ),
+        TodoItem(
+          id: '',
+          title: 'Boş ID',
+          category: 'Market',
+          communityId: 'u1',
+          isDone: true,
+        ),
+      ]);
+      final container = _container(todoRepository: todoRepository);
+      addTearDown(container.dispose);
+      await container.read(authStateChangesProvider.future);
+
+      final count =
+          await container.read(todoServiceProvider).clearCompleted();
+
+      expect(count, 2);
+      expect(todoRepository.deletedIds.toSet(), {'d1', 'd2'});
+      expect(todoRepository.deleteItemsCalls, 1);
+      expect(todoRepository.activityLogs, isEmpty);
+      expect(todoRepository.watchCalls, greaterThanOrEqualTo(1));
+    });
+
+    test('tamamlanan yoksa 0 döner ve repository çağrılmaz', () async {
+      final todoRepository = _FakeTodoRepository(items: [
+        TodoItem(
+          id: 'a1',
+          title: 'Ekmek',
+          category: 'Market',
+          communityId: 'u1',
+        ),
+      ]);
+      final container = _container(todoRepository: todoRepository);
+      addTearDown(container.dispose);
+      await container.read(authStateChangesProvider.future);
+
+      final count =
+          await container.read(todoServiceProvider).clearCompleted();
+
+      expect(count, 0);
+      expect(todoRepository.deleteItemsCalls, 0);
+      expect(todoRepository.deletedIds, isEmpty);
+    });
+
+    test('repository hatası yutulmaz', () async {
+      final todoRepository = _FakeTodoRepository(
+        items: [
+          TodoItem(
+            id: 'd1',
+            title: 'Süt',
+            category: 'Market',
+            communityId: 'u1',
+            isDone: true,
+          ),
+        ],
+        failDeleteItems: true,
+      );
+      final container = _container(todoRepository: todoRepository);
+      addTearDown(container.dispose);
+      await container.read(authStateChangesProvider.future);
+
+      await expectLater(
+        container.read(todoServiceProvider).clearCompleted(),
+        throwsA(isA<Exception>()),
+      );
+    });
+
+    test('oturum yoksa StateError fırlatır', () async {
+      final todoRepository = _FakeTodoRepository(items: [
+        TodoItem(
+          id: 'd1',
+          title: 'Süt',
+          category: 'Market',
+          communityId: 'u1',
+          isDone: true,
+        ),
+      ]);
+      final container = _container(
+        todoRepository: todoRepository,
+        authStream: Stream<User?>.value(null),
+      );
+      addTearDown(container.dispose);
+      await container.read(authStateChangesProvider.future);
+
+      await expectLater(
+        container.read(todoServiceProvider).clearCompleted(),
+        throwsA(isA<StateError>()),
+      );
+      expect(todoRepository.deleteItemsCalls, 0);
+    });
   });
 }

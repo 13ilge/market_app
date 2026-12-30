@@ -197,6 +197,43 @@ class TodoService {
     return AddIngredientsResult(added: added, skipped: skipped, failed: failed);
   }
 
+  /// Yalnızca tamamlanmış (`isDone == true`) ürünleri batch ile siler.
+  /// `activity_logs` yazılmaz; hata yutulmaz. Silinen sayıyı döner.
+  Future<int> clearCompleted() async {
+    final currentUser = _resolveCurrentUser();
+    if (currentUser == null) {
+      throw StateError('Oturum bulunamadı.');
+    }
+
+    final userId = currentUser.uid;
+    final communityId = ref.read(currentCommunityIdProvider) ?? userId;
+    final todoRepository = ref.read(todoRepositoryProvider);
+
+    // Yalnızca AsyncData güncel kabul edilir; loading/error (veya topluluk
+    // geçişindeki bayat veri) durumunda tek seferlik taze okuma yapılır.
+    final streamAsync = ref.read(todoStreamProvider);
+    List<TodoItem> currentItems;
+    if (streamAsync is AsyncData<List<TodoItem>>) {
+      currentItems = streamAsync.value;
+    } else {
+      currentItems = await todoRepository
+          .watchItems(communityId)
+          .first
+          .timeout(const Duration(seconds: 5));
+    }
+
+    final completedIds = <String>{};
+    for (final item in currentItems) {
+      if (item.isDone && item.id.isNotEmpty) {
+        completedIds.add(item.id);
+      }
+    }
+
+    if (completedIds.isEmpty) return 0;
+    await todoRepository.deleteItems(completedIds.toList());
+    return completedIds.length;
+  }
+
   Future<void> toggleStatus(String id, bool currentStatus) async {
     await ref.read(todoRepositoryProvider).setItemDone(id, !currentStatus);
   }
