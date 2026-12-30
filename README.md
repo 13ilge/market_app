@@ -36,9 +36,19 @@ Firebase yapılandırması (`google-services.json` / `GoogleService-Info.plist`)
 Google Maps API anahtarı kurulumu gereklidir. `flutter analyze` ve `flutter test`
 komutlarıyla doğrulama yapılır.
 
-> Not: `lib/main.dart` şu an her açılışta `uploadMarketsToFirestore()` ve
-> `createMissingTables()` çalıştırıyor; bu davranış P0 görevleri kapsamında
-> düzeltilecek (bkz. `docs/DECISION_LOG.md`).
+### Başlangıç Verisi (Seed)
+
+Firestore başlangıç verileri artık her açılışta yüklenmez. Yalnızca açıkça istenirse ve
+debug derlemede çalışır:
+
+```bash
+flutter run --dart-define=SEED_FIRESTORE=true
+```
+
+Seed idempotenttir: `markets` koleksiyonu doluysa atlanır, market doküman ID'leri
+OpenStreetMap `type`/`id` değerlerinden deterministik üretilir, yazımlar 400'erli
+batch'lerle yapılır. Gerekli Firestore bileşik index'leri için
+[`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) içindeki nota bakın.
 
 ## Klasör Yapısı
 

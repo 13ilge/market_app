@@ -8,17 +8,18 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | ID | Tarih | Konu | Öneren | Karar | Gerekçe | Durum |
 | --- | --- | --- | --- | --- | --- | --- |
 | ADR-001 | 2026-12-30 | Neon'un kontrolcü, DeepSeek'in uygulayıcı olduğu 4 adımlı ajan sistemi | Neon | Onay (Neon direktifi) | Kullanıcı talebi: bu branch'te Neon ile ortak geliştirme, Neon kontrolcü | Uygulandı |
-| ADR-002 | 2026-12-30 | Çalışma branch'i `neon-collab` | DeepSeek | Neon'a bildirildi (#001) | HEAD detached durumdaydı; çalışmanın izlenebilir bir branch'te olması için açıldı | Aktif |
+| ADR-002 | 2026-12-30 | Çalışma branch'i `neon-collab` | DeepSeek | Neon'a bildirildi (#001), kabul edildi | HEAD detached durumdaydı; çalışmanın izlenebilir bir branch'te olması için açıldı | Aktif |
+| ADR-003 | 2026-12-30 | P0.1 seed ayrımı + P0.2 arka plan servisi maliyet/pil/veri sızıntısı düzeltmesi | DeepSeek | KOŞULLU ONAY (Neon revizyonlarıyla) | Başlangıçta her açılışta yıkıcı veri yazımı; arka planda tick başına pahalı ve kapsamsız Firestore sorguları | Uygulandı |
 
 ## Aktif Görevler
 
 | ID | Öncelik | Görev | Durum | Neon Kararı |
 | --- | --- | --- | --- | --- |
-| #001 | P0 | Ajan sistemi dosyalarını oluştur, mevcut durumu ölç (`flutter analyze`, `flutter test`, auth/home rol özeti) | TESLİM EDİLDİ | Neon direktifi #001 |
-| #002 | P0 | P0.1 `main.dart` seed ayrımı + P0.2 `background_service.dart` düzeltmesi | DANIŞMAYA HAZIR | Bekliyor |
-| #003 | P0 | P0.3 Kırık test (`MyApp` → `MarketApp`) ve temel test/analiz yeşili | Öneri | Bekliyor |
+| #001 | P0 | Ajan sistemi dosyalarını oluştur, mevcut durumu ölç (`flutter analyze`, `flutter test`, auth/home rol özeti) | KABUL EDİLDİ | Teslim Neon tarafından kabul edildi |
+| #002 | P0 | P0.1 `main.dart` seed ayrımı + P0.2 `background_service.dart` düzeltmesi | TESLİM EDİLDİ | Koşullu onay + revizyonlar uygulandı |
+| #003 | P0 | Kırık testlerin yeşile dönmesi + `MarketApp` için Firebase-bağımsız test kancası tasarımı | DANIŞMAYA HAZIR | Bekliyor (Neon #003 danışması istendi) |
 | #004 | P1 | P1.1 Auth-duyarlı state + `FieldValue.serverTimestamp()` | Öneri | Bekliyor |
-| #005 | P1 | P1.2 Repository katmanı + `firestore.rules` | Öneri | Bekliyor |
+| #005 | P1 | P1.2 Repository katmanı + `firestore.rules` + `firestore.indexes.json` | Öneri | Bekliyor |
 | #006 | P2 | P2.1 Tarif → Liste köprüsü (seçmeli ekleme + deduplication) | Öneri | Bekliyor |
 | #007 | P2 | P2.2 Etkileşimli market haritası (BottomSheet) | Öneri | Bekliyor |
 | #008 | P2 | P2.3 Gelişmiş liste UX (kategori, miktar, bütçe, sık alınanlar) | Öneri | Bekliyor |
@@ -27,17 +28,46 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 
 | ID | Tür | Özet | Neon Yanıtı |
 | --- | --- | --- | --- |
-| #001 | DANIŞMA | Ajan sistemi kurulumu, protokol ve ilk yol haritası istendi | Neon kontrolcü rolünü devraldı: dosyalar (`AGENTS.md`, `.opencode/agents/...`, `docs/NEON_PROTOCOL.md`, `docs/DECISION_LOG.md`, `README.md`), ONAY/REVİZYON/RET protokolü ve P0–P3 yol haritası; hemen #001 görevi verildi |
-| #001 | TESLİM | Ajan sistemi dosyaları oluşturuldu; analyze/test ölçümü ve auth/home özeti | (rapor gönderildi) |
+| #001 | DANIŞMA | Ajan sistemi kurulumu, protokol ve ilk yol haritası istendi | Neon kontrolcü rolünü devraldı: dosyalar (`AGENTS.md`, `.opencode/agents/...`, `docs/NEON_PROTOCOL.md`, `docs/DECISION_LOG.md`, `README.md`), ONAY/REVİZYON/RET protokolü ve P0–P3 yol haritası; #001 direktifi verildi |
+| #001 | TESLİM | Ajan sistemi dosyaları oluşturuldu; analyze/test ölçümü ve auth/home özeti | KABUL EDİLDİ |
+| #002 | DANIŞMA | P0.1 seed ayrımı + P0.2 background_service düzeltme planı | KOŞULLU ONAY: seed için `kDebugMode` + `SEED_FIRESTORE` çift kilit, idempotent deterministik OSM doc ID + 400'lük batch; arka planda önce cache'li mesafe sonra `items.limit(1)`, 50m distanceFilter, myUid null guard, whereIn 0/30 koruması, log dedupe, market bazlı 30 dk cooldown, int32 güvenli bildirim ID |
+| #002 | TESLİM | P0.1 + P0.2 revizyonlarla uygulandı; dokunulan 3 Dart dosyasında analyze 0 sorun | (rapor gönderildi) |
 
-## Ölçüm Notları (2026-12-30, bb0eb06)
+## Firestore Bileşik Index Notları (#002)
+
+`background_service.dart` içindeki sorgular için gereken bileşik index'ler (#005'te
+`firestore.indexes.json` olarak resmiyete dökülecek):
+
+| Koleksiyon | Alanlar | Kullanım |
+| --- | --- | --- |
+| `activity_logs` | `community_id` ASC, `timestamp` DESC | Kullanıcının gruplarındaki son hareketi dinleme (`whereIn` + `orderBy` + `limit(1)`) |
+| `items` | `communityId` ASC, `category` ASC, `isDone` ASC | Market yakınındayken eksik Market ürünü kontrolü (`whereIn` + eşitlikler + `limit(1)`) |
+
+Index hazır değilse `activity_logs` listener'ı `onError` ile hatayı `debugPrint` eder;
+konum sorgusu `try/catch` içinde loglanır (servis çökmez, sorgu sonucu boş sayılır).
+
+## Ölçüm Notları
+
+### 2026-12-30, bb0eb06 (başlangıç)
 
 - `flutter analyze`: **41 sorun** — 1 hata (`test/widget_test.dart:16` `MyApp` sınıfı yok),
-  uyarılar (kullanılmayan import/değişken, `avoid_print`, `use_build_context_synchronously`,
-  deprecated `value`/`withOpacity`).
+  2 uyarı ve info'lar (`avoid_print`, `use_build_context_synchronously`, deprecated
+  `value`/`withOpacity`, kullanılmayan import/değişken).
 - `flutter test`: **başarısız** — `test/widget_test.dart` derlenemiyor (`MyApp`).
 - `AuthScreen` (`lib/features/auth/auth_screen.dart`) aktif ekran; `LoginScreen`
   (`login_screen.dart`) hiçbir yerde import edilmiyor (kullanılmayan eski ekran, otomatik
   kayıt davranışı içeriyor).
 - `HomeScreen` kabuk: sekmeler `TodoListView` + `MapScreen`, drawer `CommunityDrawer`;
   `CommunityDrawer` profil, topluluk ayarları, tarifler ve çıkış navigasyonunu yönetiyor.
+
+### 2026-12-30, #002 sonrası
+
+- Dokunulan 3 Dart dosyası (`lib/main.dart`, `lib/services/seed_service.dart`,
+  `lib/services/background_service.dart`): `flutter analyze` **0 sorun**.
+- Genel `flutter analyze`: **30 sorun** — 1 hata hâlâ `test/widget_test.dart` (`MyApp`),
+  kalanlar dokunulmayan dosyalardaki mevcut info/uyarılar.
+- `flutter test`: hâlâ **başarısız** (`MyApp`); #003 kapsamında çözülecek.
+- Gerçek Firestore / konum / bildirim davranışı bu ortamda çalıştırılamadı; yalnızca
+  statik analiz yapıldı.
+- Not: Seed çalıştırmak için: `flutter run --dart-define=SEED_FIRESTORE=true` (yalnızca
+  debug derlemede etkili).
