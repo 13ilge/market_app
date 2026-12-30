@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../providers/todo_provider.dart'; // currentCommunityIdProvider'a erişmek için
+
+import '../../providers/auth_provider.dart';
+import '../../providers/community_providers.dart';
+import '../../providers/todo_provider.dart';
+import '../../repositories/community_repository.dart';
 
 class CommunitySettingsScreen extends ConsumerWidget {
   final String communityId;
@@ -26,31 +28,28 @@ class CommunitySettingsScreen extends ConsumerWidget {
       );
     }
 
-    final currentUser = FirebaseAuth.instance.currentUser!;
+    final currentUser = ref.watch(authStateChangesProvider).valueOrNull;
+    final communityAsync = ref.watch(communityProvider(communityId));
+    final membersAsync = ref.watch(communityMembersProvider(communityId));
 
     return Scaffold(
       appBar: AppBar(title: Text("$communityName Ayarları")),
-      body: StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('communities')
-            .doc(communityId)
-            .snapshots(), 
-        builder: (context, communitySnapshot) {
-          if (!communitySnapshot.hasData)
-            return const Center(child: CircularProgressIndicator());
-
-          final communityData =
-              communitySnapshot.data!.data() as Map<String, dynamic>?;
-          if (communityData == null)
+      body: communityAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) =>
+            const Center(child: Text("Topluluk yüklenemedi")),
+        data: (community) {
+          if (community == null) {
             return const Center(child: Text("Topluluk bulunamadı"));
+          }
 
-          final createdBy = communityData['created_by'];
-          final joinCode = communityData['join_code'];
-          final isAdmin = createdBy == currentUser.uid;
+          final currentUid = currentUser?.uid;
+          final isAdmin = currentUid != null && community.createdBy == currentUid;
+          final joinCode =
+              community.joinCode.isNotEmpty ? community.joinCode : '—';
 
           return Column(
             children: [
-              
               Card(
                 margin: const EdgeInsets.all(16),
                 child: ListTile(
@@ -86,49 +85,42 @@ class CommunitySettingsScreen extends ConsumerWidget {
 
               // 2. ÜYE LİSTESİ
               Expanded(
-                child: StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection('community_members')
-                      .where('community_id', isEqualTo: communityId)
-                      .snapshots(),
-                  builder: (context, membersSnapshot) {
-                    if (!membersSnapshot.hasData)
-                      return const Center(child: CircularProgressIndicator());
-
-                    final members = membersSnapshot.data!.docs;
+                child: membersAsync.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (error, stackTrace) =>
+                      const Center(child: Text("Üyeler yüklenemedi")),
+                  data: (members) {
+                    if (members.isEmpty) {
+                      return const Center(child: Text("Henüz üye yok."));
+                    }
 
                     return ListView.builder(
                       itemCount: members.length,
                       itemBuilder: (context, index) {
-                        final memberData =
-                            members[index].data() as Map<String, dynamic>;
-                        final memberUid = memberData['user_id'];
-                        final memberRole = memberData['role'];
-                        final memberDocId = members[index].id;
-                        final memberName =
-                            memberData['full_name'] ??
-                            memberData['email'] ??
-                            "İsimsiz";
-
-                        
-                        final memberEmail = memberData['email'] ?? "Üye";
+                        final member = members[index];
+                        final memberName = member.displayName;
+                        final initial = memberName.isNotEmpty
+                            ? memberName[0].toUpperCase()
+                            : '?';
 
                         return ListTile(
-                          leading: CircleAvatar(
-                            child: Text(memberName[0].toUpperCase()),
-                          ), // Baş harfi göster
-                          title: Text(memberName), // ARTIK İSİM YAZIYOR
+                          leading: CircleAvatar(child: Text(initial)),
+                          title: Text(memberName),
                           subtitle: Text(
-                            memberRole == 'admin' ? "Yönetici" : "Üye",
+                            member.role == 'admin' ? "Yönetici" : "Üye",
                           ),
-                          trailing: (isAdmin && memberUid != currentUser.uid)
+                          trailing: (isAdmin && member.userId != currentUid)
                               ? IconButton(
                                   icon: const Icon(
                                     Icons.remove_circle,
                                     color: Colors.red,
                                   ),
-                                  onPressed: () =>
-                                      _kickMember(context, memberDocId),
+                                  onPressed: () => _kickMember(
+                                    context,
+                                    ref,
+                                    member.docId,
+                                  ),
                                 )
                               : null,
                         );
@@ -138,7 +130,7 @@ class CommunitySettingsScreen extends ConsumerWidget {
                 ),
               ),
 
-              // AKSİYON BUTONLARI 
+              // AKSİYON BUTONLARI
               Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: isAdmin
@@ -151,15 +143,20 @@ class CommunitySettingsScreen extends ConsumerWidget {
                         label: const Text("Topluluğu Sil"),
                         onPressed: () => _deleteCommunity(context, ref),
                       )
-                    : OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.red,
-                        ),
-                        icon: const Icon(Icons.exit_to_app),
-                        label: const Text("Topluluktan Ayrıl"),
-                        onPressed: () =>
-                            _leaveCommunity(context, ref, currentUser.uid),
-                      ),
+                    : currentUser != null
+                        ? OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.red,
+                            ),
+                            icon: const Icon(Icons.exit_to_app),
+                            label: const Text("Topluluktan Ayrıl"),
+                            onPressed: () => _leaveCommunity(
+                              context,
+                              ref,
+                              currentUser.uid,
+                            ),
+                          )
+                        : const SizedBox.shrink(),
               ),
             ],
           );
@@ -168,16 +165,24 @@ class CommunitySettingsScreen extends ConsumerWidget {
     );
   }
 
-  
-
-  Future<void> _kickMember(BuildContext context, String docId) async {
-    await FirebaseFirestore.instance
-        .collection('community_members')
-        .doc(docId)
-        .delete();
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text("Üye çıkarıldı.")));
+  Future<void> _kickMember(
+    BuildContext context,
+    WidgetRef ref,
+    String docId,
+  ) async {
+    try {
+      await ref.read(communityRepositoryProvider).kickMember(docId);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Üye çıkarıldı.")),
+      );
+    } catch (e) {
+      debugPrint('Üye çıkarılamadı: $e');
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Üye çıkarılamadı. Tekrar deneyin.")),
+      );
+    }
   }
 
   Future<void> _leaveCommunity(
@@ -185,28 +190,29 @@ class CommunitySettingsScreen extends ConsumerWidget {
     WidgetRef ref,
     String uid,
   ) async {
-    // Üyelik kaydını bul ve sil
-    final query = await FirebaseFirestore.instance
-        .collection('community_members')
-        .where('community_id', isEqualTo: communityId)
-        .where('user_id', isEqualTo: uid)
-        .get();
+    try {
+      await ref.read(communityRepositoryProvider).leaveCommunity(
+            communityId: communityId,
+            userId: uid,
+          );
 
-    for (var doc in query.docs) {
-      await doc.reference.delete();
-    }
+      // Kişisel listeye dön
+      ref.read(currentCommunityIdProvider.notifier).state = uid;
+      if (!context.mounted) return;
 
-    // Kişisel listeye dön
-    ref.read(currentCommunityIdProvider.notifier).state = uid;
-    if (context.mounted) {
-      
       Navigator.of(context).popUntil((route) => route.isFirst);
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Topluluk silindi.")));
-    } // Ayarlardan çık
-    
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Topluluktan ayrıldınız.")),
+      );
+    } catch (e) {
+      debugPrint('Topluluktan ayrılamadı: $e');
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Topluluktan ayrılırken hata oluştu. Tekrar deneyin."),
+        ),
+      );
+    }
   }
 
   Future<void> _deleteCommunity(BuildContext context, WidgetRef ref) async {
@@ -230,39 +236,30 @@ class CommunitySettingsScreen extends ConsumerWidget {
       ),
     );
 
-    if (confirm == true) {
-      // 1. Topluluğu sil
-      await FirebaseFirestore.instance
-          .collection('communities')
-          .doc(communityId)
-          .delete();
+    if (confirm != true) return;
 
-      // 2. Üyelikleri sil
-      final members = await FirebaseFirestore.instance
-          .collection('community_members')
-          .where('community_id', isEqualTo: communityId)
-          .get();
-      for (var doc in members.docs) {
-        await doc.reference.delete();
+    try {
+      // Silme sırası repository içinde: items -> community_members -> communities
+      await ref.read(communityRepositoryProvider).deleteCommunity(communityId);
+
+      final uid = ref.read(authStateChangesProvider).valueOrNull?.uid;
+      if (uid != null) {
+        ref.read(currentCommunityIdProvider.notifier).state = uid;
       }
 
-      // 3. Ürünleri sil 
-      final items = await FirebaseFirestore.instance
-          .collection('items')
-          .where('communityId', isEqualTo: communityId)
-          .get();
-      for (var doc in items.docs) {
-        await doc.reference.delete();
-      }
-
-      // 4. Kişisel listeye dön
-      ref.read(currentCommunityIdProvider.notifier).state =
-          FirebaseAuth.instance.currentUser!.uid;
-
-      Navigator.pop(context); // Ekranı kapat
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Topluluk silindi.")));
+      if (!context.mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Topluluk silindi.")),
+      );
+    } catch (e) {
+      debugPrint('Topluluk silinemedi: $e');
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Topluluk silinirken hata oluştu. Tekrar deneyin."),
+        ),
+      );
     }
   }
 }

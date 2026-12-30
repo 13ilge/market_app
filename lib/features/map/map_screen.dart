@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // Veritabanı için şart
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-class MapScreen extends StatefulWidget {
+import '../../repositories/catalog_repository.dart';
+
+class MapScreen extends ConsumerStatefulWidget {
   const MapScreen({super.key});
 
   @override
-  State<MapScreen> createState() => _MapScreenState();
+  ConsumerState<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends State<MapScreen> {
+class _MapScreenState extends ConsumerState<MapScreen> {
   GoogleMapController? _mapController;
-  final Set<Marker> _markers = {}; 
+  final Set<Marker> _markers = {};
 
   // Başlangıç Kamerası
   static const CameraPosition _initialPosition = CameraPosition(
@@ -23,36 +25,28 @@ class _MapScreenState extends State<MapScreen> {
   @override
   void initState() {
     super.initState();
-    _loadMarketsFromFirestore(); // Ekran açılınca verileri çek
+    _loadMarkets(); // Ekran açılınca verileri çek
     _determinePosition(); // Kullanıcının konumunu bul
   }
 
-   
-  Future<void> _loadMarketsFromFirestore() async {
+  Future<void> _loadMarkets() async {
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('markets')
-          .get();
+      final markets = await ref.read(catalogRepositoryProvider).getMarkets();
 
       final Set<Marker> newMarkers = {};
 
-      for (var doc in snapshot.docs) {
-        final data = doc.data();
-        final String name = data['name'] ?? 'Market';
-        final double lat = data['lat'] ?? 0.0;
-        final double lng = data['lng'] ?? 0.0;
-
+      for (final market in markets) {
         newMarkers.add(
           Marker(
-            markerId: MarkerId(doc.id), // Benzersiz 
-            position: LatLng(lat, lng),
+            markerId: MarkerId(market.id), // Benzersiz
+            position: LatLng(market.lat, market.lng),
             infoWindow: InfoWindow(
-              title: name,
+              title: market.name,
               snippet: "Markete gitmek için tıkla",
             ),
             icon: BitmapDescriptor.defaultMarkerWithHue(
               BitmapDescriptor.hueRed,
-            ), // Kırmızı İğne
+            ), // Kırmızı iğne
           ),
         );
       }
@@ -60,25 +54,24 @@ class _MapScreenState extends State<MapScreen> {
       // Haritayı güncelle
       if (mounted) {
         setState(() {
-          _markers.addAll(newMarkers);
+          _markers
+            ..clear()
+            ..addAll(newMarkers);
         });
       }
 
-      print("${newMarkers.length} market haritaya eklendi.");
+      debugPrint("${newMarkers.length} market haritaya eklendi.");
     } catch (e) {
-      print("Marketler yüklenirken hata: $e");
+      debugPrint("Marketler yüklenirken hata: $e");
     }
   }
 
   // KULLANICI KONUMUNU BULMA VE ORAYA GİTME
   Future<void> _determinePosition() async {
-    bool serviceEnabled;
-    LocationPermission permission;
-
-    serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) return;
 
-    permission = await Geolocator.checkPermission();
+    var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
       if (permission == LocationPermission.denied) return;
@@ -87,7 +80,7 @@ class _MapScreenState extends State<MapScreen> {
     if (permission == LocationPermission.deniedForever) return;
 
     // Konumu al
-    Position position = await Geolocator.getCurrentPosition();
+    final position = await Geolocator.getCurrentPosition();
 
     // Kamerayı oraya kaydır
     _mapController?.animateCamera(
@@ -116,7 +109,7 @@ class _MapScreenState extends State<MapScreen> {
       // Sağ altta bir "Yenile" butonu (olur da yüklenmezse diye)
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          _loadMarketsFromFirestore();
+          _loadMarkets();
           // Kamerayı tekrar Malatya'ya çek
           _mapController?.animateCamera(
             CameraUpdate.newCameraPosition(_initialPosition),

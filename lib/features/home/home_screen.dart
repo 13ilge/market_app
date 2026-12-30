@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../providers/catalog_providers.dart';
 import '../../providers/todo_provider.dart';
 import '../map/map_screen.dart';
-import 'todo_list_view.dart';
 import 'community_drawer.dart';
-import '../../providers/theme_provider.dart'; //
+import 'todo_list_view.dart';
 
 final homeTabIndexProvider = StateProvider<int>((ref) => 0);
 
@@ -40,81 +38,75 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("Yeni Ürün Ekle"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: textController,
-              decoration: const InputDecoration(hintText: "Örn: Süt, Ekmek"),
-              autofocus: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text("Yeni Ürün Ekle"),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: textController,
+                decoration: const InputDecoration(hintText: "Örn: Süt, Ekmek"),
+                autofocus: true,
+              ),
+              const SizedBox(height: 20),
+              Consumer(
+                builder: (context, ref, _) {
+                  final categoriesAsync = ref.watch(activeCategoriesProvider);
+                  return categoriesAsync.when(
+                    loading: () => const LinearProgressIndicator(),
+                    error: (error, stackTrace) =>
+                        const Text("Kategoriler yüklenemedi"),
+                    data: (names) {
+                      final categories =
+                          names.isEmpty ? const ['Genel'] : names;
+                      return DropdownButtonFormField<String>(
+                        decoration: const InputDecoration(
+                          labelText: "Kategori Seç",
+                          border: OutlineInputBorder(),
+                        ),
+                        initialValue: selectedCategory,
+                        items: categories
+                            .map((name) => DropdownMenuItem(
+                                  value: name,
+                                  child: Text(name),
+                                ))
+                            .toList(),
+                        onChanged: (val) =>
+                            setDialogState(() => selectedCategory = val),
+                      );
+                    },
+                  );
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text("İptal"),
             ),
-            const SizedBox(height: 20),
-            StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('categories')
-                  .where('is_active', isEqualTo: true)
-                  .snapshots(),
-              builder: (context, snapshot) {
-                if (!snapshot.hasData) return const SizedBox();
-
-                List<DropdownMenuItem<String>> categoryItems = [];
-                for (var doc in snapshot.data!.docs) {
-                  var name = doc['name'];
-                  categoryItems.add(
-                    DropdownMenuItem(value: name, child: Text(name)),
-                  );
+            ElevatedButton(
+              onPressed: () {
+                final title = textController.text.trim();
+                if (title.isNotEmpty) {
+                  ref.read(todoServiceProvider).addTodo(
+                        title,
+                        selectedCategory ?? 'Market',
+                      );
+                  Navigator.pop(ctx);
                 }
-                if (categoryItems.isEmpty) {
-                  categoryItems.add(
-                    const DropdownMenuItem(
-                      value: 'Genel',
-                      child: Text('Genel'),
-                    ),
-                  );
-                }
-
-                return DropdownButtonFormField<String>(
-                  decoration: const InputDecoration(
-                    labelText: "Kategori Seç",
-                    border: OutlineInputBorder(),
-                  ),
-                  value: selectedCategory,
-                  items: categoryItems,
-                  onChanged: (val) => selectedCategory = val,
-                );
               },
+              child: const Text("Ekle"),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("İptal"),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (textController.text.isNotEmpty) {
-                ref
-                    .read(todoServiceProvider)
-                    .addTodo(
-                      textController.text.trim(),
-                      selectedCategory ?? 'Market',
-                    );
-                Navigator.pop(ctx);
-              }
-            },
-            child: const Text("Ekle"),
-          ),
-        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
     // anlık sayfa indeksini oku
     final currentIndex = ref.watch(homeTabIndexProvider);
 

@@ -1,29 +1,41 @@
-import 'dart:math'; 
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:math';
+
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../providers/auth_provider.dart';
+import '../../providers/community_providers.dart';
 import '../../providers/todo_provider.dart';
-import 'dart:convert'; // Base64 decode için şart
+import '../../providers/user_provider.dart';
+import '../../repositories/community_repository.dart';
 import '../profile/profile_screen.dart';
-import 'community_settings_screen.dart';
-import '../../providers/theme_provider.dart';
 import '../recipes/recipes_screen.dart';
-import '../home/home_screen.dart';
+import 'community_settings_screen.dart';
+import 'home_screen.dart';
 
 class CommunityDrawer extends ConsumerWidget {
   const CommunityDrawer({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = ref.watch(authStateChangesProvider).valueOrNull;
+    final userState = ref.watch(userProvider);
     final currentCommunityId = ref.watch(currentCommunityIdProvider);
+    final membershipsAsync = ref.watch(myMembershipsProvider);
+
+    final accountName = userState.name ?? user?.displayName ?? 'Profilim';
+    final accountEmail = userState.email ?? user?.email ?? '';
+    final imageProvider = userState.photoBytes != null
+        ? MemoryImage(userState.photoBytes!)
+        : null;
+    final initialSource = accountEmail.isNotEmpty ? accountEmail : accountName;
+    final initial = initialSource.isNotEmpty ? initialSource[0].toUpperCase() : 'A';
 
     return Drawer(
       child: Column(
         children: [
-          
           GestureDetector(
             onTap: () {
               // Profil sayfasına git
@@ -33,68 +45,44 @@ class CommunityDrawer extends ConsumerWidget {
                 MaterialPageRoute(builder: (_) => const ProfileScreen()),
               );
             },
-            child: StreamBuilder<DocumentSnapshot>(
-              stream: user != null 
-                  ? FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots()
-                  : null,
-              builder: (context, snapshot) {
-                ImageProvider? imageProvider;
-                
-                if (snapshot.hasData && snapshot.data!.exists) {
-                  final data = snapshot.data!.data() as Map<String, dynamic>?;
-                  
-                  
-                  if (data != null && data.containsKey('photo_64')) {
-                    try {
-                      final String base64String = data['photo_64'];
-                      if (base64String.isNotEmpty) {
-                        imageProvider = MemoryImage(base64Decode(base64String));
-                      }
-                    } catch (e) {
-                      print("Resim hatası: $e");
-                    }
-                  }
-                }
-
-                return UserAccountsDrawerHeader(
-                  accountName: const Text("Profilim"), 
-                  accountEmail: Text(user?.email ?? ""),
-                  currentAccountPicture: CircleAvatar(
-                    backgroundColor: Colors.white,
-                    backgroundImage: imageProvider, // Resim varsa göster
-                    child: imageProvider == null
-                        ? Text(
-                            user?.email?[0].toUpperCase() ?? "A",
-                            style: TextStyle(
-                              fontSize: 24, 
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context).primaryColor
-                            ),
-                          )
-                        : null,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor,
-                  ),
-                );
-              },
+            child: UserAccountsDrawerHeader(
+              accountName: Text(accountName),
+              accountEmail: Text(accountEmail),
+              currentAccountPicture: CircleAvatar(
+                backgroundColor: Colors.white,
+                backgroundImage: imageProvider,
+                child: imageProvider == null
+                    ? Text(
+                        initial,
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).primaryColor,
+                        ),
+                      )
+                    : null,
+              ),
+              decoration: BoxDecoration(
+                color: Theme.of(context).primaryColor,
+              ),
             ),
           ),
 
-          
           ListTile(
             leading: const Icon(Icons.person),
             title: const Text("Kişisel Listem"),
             selected: currentCommunityId == user?.uid,
             selectedTileColor: Colors.blue.shade100,
-            onTap: () {
-              ref.read(currentCommunityIdProvider.notifier).state = user!.uid;
-              Navigator.pop(context);
-            },
+            onTap: user == null
+                ? null
+                : () {
+                    ref.read(currentCommunityIdProvider.notifier).state =
+                        user.uid;
+                    Navigator.pop(context);
+                  },
           ),
           const Divider(),
 
-          
           ListTile(
             leading: const Icon(Icons.restaurant, color: Colors.orange),
             title: const Text("Ne Pişirsem?"),
@@ -116,20 +104,13 @@ class CommunityDrawer extends ConsumerWidget {
             ),
           ),
 
-          
           Expanded(
-            child: StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('community_members')
-                  .where('user_id', isEqualTo: user?.uid)
-                  .snapshots(),
-              builder: (context, snapshot) {
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                final memberships = snapshot.data!.docs;
-
+            child: membershipsAsync.when(
+              loading: () =>
+                  const Center(child: CircularProgressIndicator()),
+              error: (error, stackTrace) =>
+                  const Center(child: Text("Gruplar yüklenemedi")),
+              data: (memberships) {
                 if (memberships.isEmpty) {
                   return const Center(
                     child: Text("Henüz bir grupta değilsin."),
@@ -139,10 +120,12 @@ class CommunityDrawer extends ConsumerWidget {
                 return ListView.builder(
                   itemCount: memberships.length,
                   itemBuilder: (context, index) {
-                    final memberData = memberships[index].data() as Map<String, dynamic>;
-                    final communityId = memberData['community_id'];
-                    final communityName = memberData['community_name'] ?? 'İsimsiz Grup';
-                        
+                    final member = memberships[index];
+                    final communityId = member.communityId;
+                    final communityName = member.communityName.isNotEmpty
+                        ? member.communityName
+                        : 'İsimsiz Grup';
+
                     return ListTile(
                       leading: const Icon(Icons.group),
                       title: Text(communityName),
@@ -150,13 +133,15 @@ class CommunityDrawer extends ConsumerWidget {
                       selectedTileColor: Colors.blue.shade100,
                       onTap: () {
                         // Seçili grubu değiştir
-                        ref.read(currentCommunityIdProvider.notifier).state = communityId;
+                        ref.read(currentCommunityIdProvider.notifier).state =
+                            communityId;
                         // Ana sayfada "Todo" sekmesine dön
-                        ref.read(homeTabIndexProvider.notifier).state = 0; 
+                        ref.read(homeTabIndexProvider.notifier).state = 0;
                         Navigator.pop(context);
                       },
-                      // Uzun basınca Katılım 
-                      onLongPress: () => _showGroupInfo(context, communityId, communityName),
+                      // Uzun basınca grup bilgisi / davet kodu
+                      onLongPress: () =>
+                          _showGroupInfo(context, ref, communityId, communityName),
                       trailing: currentCommunityId == communityId
                           ? IconButton(
                               icon: const Icon(Icons.settings),
@@ -181,7 +166,6 @@ class CommunityDrawer extends ConsumerWidget {
             ),
           ),
 
-          
           Padding(
             padding: const EdgeInsets.all(8.0),
             child: Row(
@@ -190,7 +174,10 @@ class CommunityDrawer extends ConsumerWidget {
                   child: ElevatedButton.icon(
                     icon: const Icon(Icons.add),
                     label: const Text("Oluştur"),
-                    onPressed: () => _showCreateDialog(context, ref, user!),
+                    onPressed: user == null
+                        ? null
+                        : () =>
+                            _showCreateDialog(context, ref, user, userState),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -198,7 +185,10 @@ class CommunityDrawer extends ConsumerWidget {
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.login),
                     label: const Text("Katıl"),
-                    onPressed: () => _showJoinDialog(context, ref, user!),
+                    onPressed: user == null
+                        ? null
+                        : () =>
+                            _showJoinDialog(context, ref, user, userState),
                   ),
                 ),
               ],
@@ -210,10 +200,13 @@ class CommunityDrawer extends ConsumerWidget {
     );
   }
 
-  
-
   // GRUP OLUŞTURMA
-  void _showCreateDialog(BuildContext context, WidgetRef ref, User user) {
+  void _showCreateDialog(
+    BuildContext context,
+    WidgetRef ref,
+    User user,
+    UserState userState,
+  ) {
     final nameController = TextEditingController();
     showDialog(
       context: context,
@@ -226,44 +219,44 @@ class CommunityDrawer extends ConsumerWidget {
         actions: [
           ElevatedButton(
             onPressed: () async {
-              if (nameController.text.isNotEmpty) {
-                final userDoc = await FirebaseFirestore.instance
-                    .collection('users')
-                    .doc(user.uid)
-                    .get();
-                final userName = userDoc.data()?['full_name'] ?? user.email;
+              final name = nameController.text.trim();
+              if (name.isEmpty) return;
 
-                String joinCode = (100000 + Random().nextInt(900000)).toString();
+              final email = user.email ?? '';
+              final fullName =
+                  (userState.name ?? user.displayName ?? email).trim();
+              final joinCode =
+                  (100000 + Random().nextInt(900000)).toString();
 
-                DocumentReference groupRef = await FirebaseFirestore.instance
-                    .collection('communities')
-                    .add({
-                      'name': nameController.text.trim(),
-                      'join_code': joinCode,
-                      'created_by': user.uid,
-                    });
+              try {
+                final community = await ref
+                    .read(communityRepositoryProvider)
+                    .createCommunityWithAdmin(
+                      name: name,
+                      joinCode: joinCode,
+                      uid: user.uid,
+                      email: email,
+                      fullName: fullName,
+                    );
 
-                await FirebaseFirestore.instance
-                    .collection('community_members')
-                    .add({
-                      'user_id': user.uid,
-                      'email': user.email,
-                      'full_name': userName,
-                      'community_id': groupRef.id,
-                      'community_name': nameController.text.trim(),
-                      'role': 'admin',
-                    });
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (context.mounted) Navigator.pop(context);
+                ref.read(currentCommunityIdProvider.notifier).state =
+                    community.id;
 
-                if (context.mounted) {
-                  Navigator.pop(ctx);
-                  Navigator.pop(context);
-                }
-
-                ref.read(currentCommunityIdProvider.notifier).state = groupRef.id;
-
+                if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text("Grup kuruldu! Davet Kodu: $joinCode"),
+                    content:
+                        Text("Grup kuruldu! Davet Kodu: ${community.joinCode}"),
+                  ),
+                );
+              } catch (e) {
+                debugPrint('Grup oluşturma hatası: $e');
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text("Grup oluşturulamadı. Tekrar deneyin."),
                   ),
                 );
               }
@@ -276,7 +269,12 @@ class CommunityDrawer extends ConsumerWidget {
   }
 
   // GRUBA KATILMA
-  void _showJoinDialog(BuildContext context, WidgetRef ref, User user) {
+  void _showJoinDialog(
+    BuildContext context,
+    WidgetRef ref,
+    User user,
+    UserState userState,
+  ) {
     final codeController = TextEditingController();
     showDialog(
       context: context,
@@ -290,55 +288,63 @@ class CommunityDrawer extends ConsumerWidget {
         actions: [
           ElevatedButton(
             onPressed: () async {
-              final query = await FirebaseFirestore.instance
-                  .collection('communities')
-                  .where('join_code', isEqualTo: codeController.text.trim())
-                  .get();
+              final code = codeController.text.trim();
+              if (code.isEmpty) return;
 
-              if (query.docs.isNotEmpty) {
-                final groupData = query.docs.first.data();
-                final groupId = query.docs.first.id;
-                final groupName = groupData['name'];
+              try {
+                final repository = ref.read(communityRepositoryProvider);
+                final community =
+                    await repository.findCommunityByJoinCode(code);
+                if (!context.mounted) return;
 
-                final memberCheck = await FirebaseFirestore.instance
-                    .collection('community_members')
-                    .where('community_id', isEqualTo: groupId)
-                    .where('user_id', isEqualTo: user.uid)
-                    .get();
-
-                if (memberCheck.docs.isEmpty) {
-                  final userDoc = await FirebaseFirestore.instance
-                      .collection('users')
-                      .doc(user.uid)
-                      .get();
-                  final userName = userDoc.data()?['full_name'] ?? user.email;
-
-                  await FirebaseFirestore.instance
-                      .collection('community_members')
-                      .add({
-                        'user_id': user.uid,
-                        'email': user.email,
-                        'full_name': userName,
-                        'community_id': groupId,
-                        'community_name': groupName,
-                        'role': 'member',
-                      });
-
-                  Navigator.pop(ctx);
-                  ref.read(currentCommunityIdProvider.notifier).state = groupId;
-
+                if (community == null) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text("$groupName grubuna katıldın!")),
+                    const SnackBar(content: Text("Kod hatalı veya grup yok.")),
                   );
-                } else {
-                  Navigator.pop(ctx);
+                  return;
+                }
+
+                final alreadyMember = await repository.isMember(
+                  communityId: community.id,
+                  userId: user.uid,
+                );
+                if (!context.mounted) return;
+
+                if (alreadyMember) {
+                  if (ctx.mounted) Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text("Zaten bu gruptasın.")),
                   );
+                  return;
                 }
-              } else {
+
+                final email = user.email ?? '';
+                final fullName =
+                    (userState.name ?? user.displayName ?? email).trim();
+                await repository.joinCommunity(
+                  community: community,
+                  uid: user.uid,
+                  email: email,
+                  fullName: fullName,
+                );
+
+                if (ctx.mounted) Navigator.pop(ctx);
+                ref.read(currentCommunityIdProvider.notifier).state =
+                    community.id;
+
+                if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Kod hatalı veya grup yok.")),
+                  SnackBar(
+                    content: Text("${community.name} grubuna katıldın!"),
+                  ),
+                );
+              } catch (e) {
+                debugPrint('Gruba katılma hatası: $e');
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text("Gruba katılırken hata oluştu. Tekrar deneyin."),
+                  ),
                 );
               }
             },
@@ -349,11 +355,24 @@ class CommunityDrawer extends ConsumerWidget {
     );
   }
 
-  
-  void _showGroupInfo(BuildContext context, String groupId, String groupName) async {
-    final doc = await FirebaseFirestore.instance.collection('communities').doc(groupId).get();
-    final code = doc.data()?['join_code'] ?? '???';
+  Future<void> _showGroupInfo(
+    BuildContext context,
+    WidgetRef ref,
+    String groupId,
+    String groupName,
+  ) async {
+    var code = '???';
+    try {
+      final community =
+          await ref.read(communityRepositoryProvider).getCommunity(groupId);
+      if (community != null && community.joinCode.isNotEmpty) {
+        code = community.joinCode;
+      }
+    } catch (e) {
+      debugPrint('Grup bilgisi alınamadı: $e');
+    }
 
+    if (!context.mounted) return;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -377,7 +396,9 @@ class CommunityDrawer extends ConsumerWidget {
           TextButton(
             onPressed: () {
               Clipboard.setData(ClipboardData(text: code));
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Kod kopyalandı!")));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text("Kod kopyalandı!")),
+              );
               Navigator.pop(ctx);
             },
             child: const Text("Kopyala"),

@@ -1,40 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../repositories/theme_repository.dart';
 import 'auth_provider.dart';
 
 final themeProvider = StateNotifierProvider<ThemeNotifier, ThemeMode>((ref) {
   final uid = ref.watch(
     authStateChangesProvider.select((asyncUser) => asyncUser.valueOrNull?.uid),
   );
-  return ThemeNotifier(uid);
+  return ThemeNotifier(uid, repository: ref.read(themeRepositoryProvider));
 });
 
 class ThemeNotifier extends StateNotifier<ThemeMode> {
-  // DÜZELTME: Başlangıçta varsayılan olarak LIGHT (Aydınlık) modda başlasın.
-  ThemeNotifier(this._uid, {bool autoLoad = true}) : super(ThemeMode.light) {
+  // Başlangıçta varsayılan olarak LIGHT (Aydınlık) modda başlasın.
+  ThemeNotifier(
+    this._uid, {
+    bool autoLoad = true,
+    ThemeRepository? repository,
+  })  : _repository = repository ?? ThemeRepository(),
+        super(ThemeMode.light) {
     if (autoLoad && _uid != null) {
       _loadThemeFromFirestore();
     }
   }
 
   final String? _uid;
+  final ThemeRepository _repository;
 
   Future<void> _loadThemeFromFirestore() async {
     final uid = _uid;
     if (uid == null) return;
     try {
-      final doc = await FirebaseFirestore.instance
-          .collection('user_preferences')
-          .doc(uid)
-          .get();
+      final isDark = await _repository.getDarkMode(uid);
 
       // Çıkış/kullanıcı değişiminde dispose edilmiş notifier'a yazma.
       if (!mounted) return;
 
-      final data = doc.data();
-      final isDark = data?['is_dark_mode'];
-      if (doc.exists && isDark is bool) {
+      if (isDark != null) {
         state = isDark ? ThemeMode.dark : ThemeMode.light;
       }
     } catch (e) {
@@ -47,14 +49,7 @@ class ThemeNotifier extends StateNotifier<ThemeMode> {
     final uid = _uid;
     if (uid == null) return;
     try {
-      await FirebaseFirestore.instance
-          .collection('user_preferences')
-          .doc(uid)
-          .set({
-        'user_id': uid,
-        'is_dark_mode': isDark,
-        'last_updated': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      await _repository.setDarkMode(uid, isDark);
     } catch (e) {
       debugPrint("Tema kaydedilirken hata: $e");
     }

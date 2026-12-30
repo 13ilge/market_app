@@ -1,20 +1,29 @@
-import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class AuthScreen extends StatefulWidget {
+import '../../repositories/user_repository.dart';
+
+class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
 
   @override
-  State<AuthScreen> createState() => _AuthScreenState();
+  ConsumerState<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends State<AuthScreen> {
+class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool _isLogin = true;
-  final _nameController = TextEditingController(); // YENİ
+  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isLoading = false;
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
 
   Future<void> _submit() async {
     setState(() => _isLoading = true);
@@ -27,25 +36,33 @@ class _AuthScreenState extends State<AuthScreen> {
         );
       } else {
         // KAYIT OL
-        if (_nameController.text.isEmpty) {
-          throw FirebaseAuthException(code: 'missing-name', message: 'Lütfen adınızı girin.');
+        final fullName = _nameController.text.trim();
+        if (fullName.isEmpty) {
+          throw FirebaseAuthException(
+            code: 'missing-name',
+            message: 'Lütfen adınızı girin.',
+          );
         }
 
-        UserCredential userCred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
-          email: _emailController.text.trim(),
+        final email = _emailController.text.trim();
+        final userCred =
+            await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: email,
           password: _passwordController.text.trim(),
         );
-        
+
         // Kullanıcıyı veritabanına kaydet (AD SOYAD İLE)
-        await FirebaseFirestore.instance.collection('users').doc(userCred.user!.uid).set({
-          'full_name': _nameController.text.trim(), // ARTIK İSİM VAR
-          'email': _emailController.text.trim(),
-          'created_at': FieldValue.serverTimestamp(),
-        });
+        await ref.read(userRepositoryProvider).createUserProfile(
+              uid: userCred.user!.uid,
+              fullName: fullName,
+              email: email,
+            );
       }
     } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? "Hata oluştu")));
+      _showSnack(e.message ?? "Hata oluştu");
+    } on FirebaseException catch (e) {
+      debugPrint('AuthScreen Firebase hatası: $e');
+      _showSnack('İşlem sırasında bir hata oluştu. Lütfen tekrar deneyin.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -75,8 +92,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 30),
-              
-              
+
               if (!_isLogin) ...[
                 TextField(
                   controller: _nameController,

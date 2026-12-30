@@ -1,11 +1,14 @@
-import 'dart:convert'; // Base64 işlemleri için gerekli
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // Veritabanı için
 import 'package:image_picker/image_picker.dart';
+
+import '../../providers/auth_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../../providers/user_provider.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -19,15 +22,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   // --- RESMİ SEÇ VE BASE64 OLARAK KAYDET ---
   Future<void> _pickAndSaveBase64(ImageSource source) async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+    final authUser = ref.read(authStateChangesProvider).valueOrNull;
+    if (authUser == null) return;
 
     final picker = ImagePicker();
     // ÖNEMLİ: Firestore 1MB limitine takılmamak için kaliteyi düşük tutuyoruz
     final XFile? pickedFile = await picker.pickImage(
       source: source,
       imageQuality: 50, // Kalite %50
-      maxWidth: 600,    // Genişlik en fazla 600px
+      maxWidth: 600, // Genişlik en fazla 600px
     );
 
     if (pickedFile != null) {
@@ -36,18 +39,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       try {
         // 1. Resmi byte dizisine çevir
         final bytes = await File(pickedFile.path).readAsBytes();
-        
-        // 2. Byte'ları Base64 String'e çevir (Metne dönüştür)
-        String base64Image = base64Encode(bytes);
 
-        // 3. Firestore'da 'users' koleksiyonuna kaydet
-        // (Eğer 'users' koleksiyonun yoksa otomatik oluşturur)
-        await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-          'photo_64': base64Image, // Senin istediğin alan adı
-          'email': user.email,
-          'name': user.displayName,
-          'last_updated': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true)); // Mevcut diğer verileri silmeden güncelle
+        // 2. Byte'ları Base64 String'e çevir
+        final base64Image = base64Encode(bytes);
+
+        // 3. Repository üzerinden kullanıcı belgesine merge ile kaydet
+        await ref
+            .read(userProvider.notifier)
+            .saveProfilePhoto64(photo64: base64Image);
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -55,9 +54,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           );
         }
       } catch (e) {
+        debugPrint('Profil fotoğrafı kaydedilemedi: $e');
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("Hata: Resim çok büyük olabilir. $e")),
+            const SnackBar(
+              content: Text("Hata: Resim çok büyük olabilir."),
+            ),
           );
         }
       } finally {
@@ -104,9 +106,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final userState = ref.watch(userProvider);
     final themeMode = ref.watch(themeProvider);
     final isDark = themeMode == ThemeMode.dark;
+    final imageProvider = userState.photoBytes != null
+        ? MemoryImage(userState.photoBytes!)
+        : null;
 
     return Scaffold(
       appBar: AppBar(title: const Text("Profilim")),
@@ -118,48 +123,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               children: [
                 Stack(
                   children: [
-                    // Firestore'u canlı dinliyoruz değişiklik olunca anında güncellenir
-                    StreamBuilder<DocumentSnapshot>(
-                      stream: user != null 
-                          ? FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots()
-                          : null,
-                      builder: (context, snapshot) {
-                        ImageProvider? imageProvider;
-
-                        // Veri var mı kontrol et
-                        if (snapshot.hasData && snapshot.data!.exists) {
-                          final data = snapshot.data!.data() as Map<String, dynamic>?;
-                          
-                          // 
-                          if (data != null && data.containsKey('photo_64') && data['photo_64'] != null) {
-                             // Base64 String'i çözüp resme çeviriyoruz
-                             final String base64String = data['photo_64'];
-                             if (base64String.isNotEmpty) {
-                               imageProvider = MemoryImage(base64Decode(base64String));
-                             }
-                          }
-                        }
-
-                        return CircleAvatar(
-                          radius: 60,
-                          backgroundColor: Colors.grey.shade300,
-                          
-                          backgroundImage: imageProvider,
-                          child: _isUploading
-                              ? const CircularProgressIndicator()
-                              : (imageProvider == null)
-                                  ? const Icon(Icons.person, size: 60, color: Colors.grey)
-                                  : null,
-                        );
-                      },
+                    CircleAvatar(
+                      radius: 60,
+                      backgroundColor: Colors.grey.shade300,
+                      backgroundImage: imageProvider,
+                      child: _isUploading
+                          ? const CircularProgressIndicator()
+                          : (imageProvider == null)
+                              ? const Icon(Icons.person, size: 60, color: Colors.grey)
+                              : null,
                     ),
-
-                    
                     Positioned(
                       bottom: 0,
                       right: 0,
                       child: InkWell(
-                        onTap: _isUploading ? null : () => _showImageSourceActionSheet(context),
+                        onTap: _isUploading
+                            ? null
+                            : () => _showImageSourceActionSheet(context),
                         borderRadius: BorderRadius.circular(30),
                         child: Container(
                           padding: const EdgeInsets.all(8),
@@ -168,28 +148,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: Theme.of(context).scaffoldBackgroundColor,
-                              width: 3
+                              width: 3,
                             ),
                           ),
-                          child: const Icon(Icons.camera_alt, color: Colors.white, size: 20),
+                          child: const Icon(
+                            Icons.camera_alt,
+                            color: Colors.white,
+                            size: 20,
+                          ),
                         ),
                       ),
                     ),
                   ],
                 ),
-                
+
                 const SizedBox(height: 15),
-                
-                
+
                 Text(
-                  user?.displayName ?? "Kullanıcı",
+                  userState.name ?? "Kullanıcı",
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: Theme.of(context).textTheme.bodyLarge?.color,
                       ),
                 ),
                 Text(
-                  user?.email ?? "email@yok.com",
+                  userState.email ?? "email@yok.com",
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Colors.grey,
                       ),
@@ -197,11 +180,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ],
             ),
           ),
-          
+
           const SizedBox(height: 30),
           const Divider(),
 
-          // Ayarlar ve Switch 
+          // Ayarlar ve Switch
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Text(
@@ -212,7 +195,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ),
           ),
-          
+
           Card(
             elevation: 2,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -228,12 +211,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ),
           ),
-          
+
           const SizedBox(height: 20),
-          
+
           Card(
             elevation: 0,
-            color: Colors.red.withOpacity(0.1),
+            color: Colors.red.withValues(alpha: 0.1),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             child: ListTile(
               leading: const Icon(Icons.logout, color: Colors.red),
@@ -243,9 +226,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
               onTap: () async {
                 await FirebaseAuth.instance.signOut();
-                if (mounted) {
-                  Navigator.pop(context);
-                }
+                if (!context.mounted) return;
+                Navigator.of(context).pop();
               },
             ),
           ),
