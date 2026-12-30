@@ -2,20 +2,23 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/todo_item.dart';
+import 'auth_provider.dart';
 
-final firestore = FirebaseFirestore.instance;
-
-
-final currentCommunityIdProvider = StateProvider<String>((ref) {
-  // Varsayılan olarak kullanıcının kendi ID'si (Kişisel Liste) döner
-  return FirebaseAuth.instance.currentUser?.uid ?? 'personal';
+final currentCommunityIdProvider = StateProvider<String?>((ref) {
+  return ref.watch(
+    authStateChangesProvider.select((asyncUser) => asyncUser.valueOrNull?.uid),
+  );
 });
-
 
 final todoStreamProvider = StreamProvider<List<TodoItem>>((ref) {
   final communityId = ref.watch(currentCommunityIdProvider);
 
-  return firestore
+  // Oturum yokken veya auth yüklenirken Firestore'a sorgu gitmesin.
+  if (communityId == null) {
+    return Stream.value(const <TodoItem>[]);
+  }
+
+  return FirebaseFirestore.instance
       .collection('items')
       .where('communityId', isEqualTo: communityId)
       .orderBy('timestamp', descending: true)
@@ -34,16 +37,17 @@ class TodoService {
   TodoService(this.ref);
 
   Future<void> addTodo(String title, String category) async {
-    final currentCommunityId = ref.read(currentCommunityIdProvider);
     final currentUser = FirebaseAuth.instance.currentUser;
-
     if (currentUser == null) return;
 
-    String userId = currentUser.uid;
+    final communityId =
+        ref.read(currentCommunityIdProvider) ?? currentUser.uid;
+    final userId = currentUser.uid;
     String userName = "Biri";
 
     try {
-      final userDoc = await firestore.collection('users').doc(userId).get();
+      final userDoc =
+          await FirebaseFirestore.instance.collection('users').doc(userId).get();
       userName = userDoc.data()?['full_name'] ?? currentUser.email ?? "Anonim";
     } catch (e) {
       userName = currentUser.email ?? "Anonim";
@@ -53,17 +57,20 @@ class TodoService {
       id: '',
       title: title,
       category: category,
-      communityId: currentCommunityId,
+      communityId: communityId,
       addedBy: userName,
     );
-    await firestore.collection('items').add(newItem.toMap());
+    await FirebaseFirestore.instance.collection('items').add({
+      ...newItem.toMap(),
+      'timestamp': FieldValue.serverTimestamp(),
+    });
 
     bool isPersonalList =
-        (currentCommunityId == userId) || (currentCommunityId == 'personal');
+        (communityId == userId) || (communityId == 'personal');
 
     if (!isPersonalList) {
-      await firestore.collection('activity_logs').add({
-        'community_id': currentCommunityId,
+      await FirebaseFirestore.instance.collection('activity_logs').add({
+        'community_id': communityId,
         'user_id': userId,
         'user_name': userName,
         'action': 'add',
@@ -74,13 +81,13 @@ class TodoService {
   }
 
   Future<void> toggleStatus(String id, bool currentStatus) async {
-    await firestore.collection('items').doc(id).update({
+    await FirebaseFirestore.instance.collection('items').doc(id).update({
       'isDone': !currentStatus,
     });
   }
 
   Future<void> deleteTodo(String id) async {
-    await firestore.collection('items').doc(id).delete();
+    await FirebaseFirestore.instance.collection('items').doc(id).delete();
   }
 }
 

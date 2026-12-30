@@ -40,14 +40,23 @@ class _AuthScreenState extends State<AuthScreen> {
         await FirebaseFirestore.instance.collection('users').doc(userCred.user!.uid).set({
           'full_name': _nameController.text.trim(), // ARTIK İSİM VAR
           'email': _emailController.text.trim(),
-          'created_at': DateTime.now(),
+          'created_at': FieldValue.serverTimestamp(),
         });
       }
     } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? "Hata oluştu")));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   @override

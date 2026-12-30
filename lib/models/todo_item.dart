@@ -33,7 +33,6 @@ class TodoItem {
       'category': category,
       'communityId': communityId,
       'addedBy': addedBy,
-      'timestamp': DateTime.now(),
     };
   }
 }

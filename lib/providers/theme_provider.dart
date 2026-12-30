@@ -1,52 +1,62 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'auth_provider.dart';
 
 final themeProvider = StateNotifierProvider<ThemeNotifier, ThemeMode>((ref) {
-  return ThemeNotifier();
+  final uid = ref.watch(
+    authStateChangesProvider.select((asyncUser) => asyncUser.valueOrNull?.uid),
+  );
+  return ThemeNotifier(uid);
 });
 
 class ThemeNotifier extends StateNotifier<ThemeMode> {
   // DÜZELTME: Başlangıçta varsayılan olarak LIGHT (Aydınlık) modda başlasın.
-  ThemeNotifier({bool autoLoad = true}) : super(ThemeMode.light) {
-    if (autoLoad) {
+  ThemeNotifier(this._uid, {bool autoLoad = true}) : super(ThemeMode.light) {
+    if (autoLoad && _uid != null) {
       _loadThemeFromFirestore();
     }
   }
 
-  Future<void> _loadThemeFromFirestore() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      try {
-        final doc = await FirebaseFirestore.instance
-            .collection('user_preferences')
-            .doc(user.uid)
-            .get();
+  final String? _uid;
 
-        if (doc.exists && doc.data()!.containsKey('is_dark_mode')) {
-          final isDark = doc.data()!['is_dark_mode'] as bool;
-          state = isDark ? ThemeMode.dark : ThemeMode.light;
-        }
-      } catch (e) {
-        
-        debugPrint("Tema yüklenirken hata: $e");
+  Future<void> _loadThemeFromFirestore() async {
+    final uid = _uid;
+    if (uid == null) return;
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('user_preferences')
+          .doc(uid)
+          .get();
+
+      // Çıkış/kullanıcı değişiminde dispose edilmiş notifier'a yazma.
+      if (!mounted) return;
+
+      final data = doc.data();
+      final isDark = data?['is_dark_mode'];
+      if (doc.exists && isDark is bool) {
+        state = isDark ? ThemeMode.dark : ThemeMode.light;
       }
+    } catch (e) {
+      debugPrint("Tema yüklenirken hata: $e");
     }
   }
 
   Future<void> toggleTheme(bool isDark) async {
     state = isDark ? ThemeMode.dark : ThemeMode.light;
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
+    final uid = _uid;
+    if (uid == null) return;
+    try {
       await FirebaseFirestore.instance
           .collection('user_preferences')
-          .doc(user.uid)
+          .doc(uid)
           .set({
-        'user_id': user.uid,
+        'user_id': uid,
         'is_dark_mode': isDark,
         'last_updated': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint("Tema kaydedilirken hata: $e");
     }
   }
 }

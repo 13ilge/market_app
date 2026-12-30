@@ -14,7 +14,7 @@ Widget _buildApp(Stream<User?> authStream) {
   return ProviderScope(
     overrides: [
       authStateChangesProvider.overrideWith((ref) => authStream),
-      themeProvider.overrideWith((ref) => ThemeNotifier(autoLoad: false)),
+      themeProvider.overrideWith((ref) => ThemeNotifier(null, autoLoad: false)),
     ],
     child: const MarketApp(),
   );
