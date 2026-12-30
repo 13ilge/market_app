@@ -12,6 +12,7 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | ADR-003 | 2026-12-30 | P0.1 seed ayrımı + P0.2 arka plan servisi maliyet/pil/veri sızıntısı düzeltmesi | DeepSeek | KOŞULLU ONAY (Neon revizyonlarıyla) | Başlangıçta her açılışta yıkıcı veri yazımı; arka planda tick başına pahalı ve kapsamsız Firestore sorguları | Uygulandı, KABUL EDİLDİ |
 | ADR-004 | 2026-12-30 | Test için `authStateChangesProvider` + `ThemeNotifier(autoLoad: false)` kancası (constructor parametresi yerine Riverpod) | Neon | REVİZYONLU ONAY | `themeProvider` Firebase'siz testte `no-app` hatası veriyordu; Riverpod yaklaşımı #004'e hazırlık sağlar | Uygulandı, KABUL EDİLDİ |
 | ADR-005 | 2026-12-30 | Auth-duyarlı provider yaşam döngüsü, `StateProvider<String?>` topluluk ID, saf `TodoItem` modeli (timestamp yazım noktasında) | Neon | REVİZYONLU ONAY | Oturumsuzken Firestore sorgusu/sızıntısı engellenir; model Firestore'dan bağımsız kalır; kullanıcı değişiminde state sıfırlanır | Uygulandı, KABUL EDİLDİ |
+| ADR-006 | 2026-12-30 | #002b arka plan servisi oturum yaşam döngüsü: `authStateChanges` + `sessionEpoch` + abonelik iptali; `loadCommunityIds` `take(30)` sadeleştirmesi | Neon | REVİZYONLU ONAY (hibrit sıra: #002b → #005a) | Kullanıcı sonradan giriş yaptığında takip otomatik başlar; hesap değişiminde eski kullanıcı verisi sızmaz; >30 grupta `items` sorgusu gerçekten parçalanır | Uygulandı |
 
 ## Aktif Görevler
 
@@ -21,7 +22,7 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | #002 | P0 | P0.1 `main.dart` seed ayrımı + P0.2 `background_service.dart` düzeltmesi | KABUL EDİLDİ | Koşullu onay + revizyonlar uygulandı; Neon kabul etti |
 | #003 | P0 | Kırık testlerin yeşile dönmesi + `MarketApp` için Firebase-bağımsız test kancası | KABUL EDİLDİ | Revizyonlu onay: Riverpod `authStateChangesProvider` + `ThemeNotifier(autoLoad: false)` + 4 widget testi; Neon kabul etti |
 | #004 | P1 | P1.1 Auth-duyarlı state (`themeProvider`, `userProvider`, `currentCommunityIdProvider`) + `FieldValue.serverTimestamp()` + `login_screen.dart` temizliği | KABUL EDİLDİ | Revizyonlu onay uygulandı: `String?` topluluk ID, `uid` tabanlı notifier'lar, saf `TodoItem`, `login_screen` silindi, 6 yeni test; Neon kabul etti |
-| #002b | P1 | `background_service.dart` oturum yaşam döngüsü (`onStart` erken dönüş) + `loadCommunityIds` `take(30)` sadeleştirmesi | Öneri | Neon önerisi: küçük/izole, kullanıcı onayına göre #005a öncesi alınabilir |
+| #002b | P1 | `background_service.dart` oturum yaşam döngüsü (`onStart` erken dönüş) + `loadCommunityIds` `take(30)` sadeleştirmesi | UYGULANDI (TESLİM) | Neon: #005 hibrit planı kapsamında önce bu adım |
 | #005a | P1 | Firestore Güvenlik ve Şema Sözleşmesi: koleksiyon/sorgu envanteri + `firestore.rules` + `firestore.indexes.json` | Öneri | Neon önerisi: öncelikli ilk adım |
 | #005b | P1 | Repository katmanı: UI'dan doğrudan `FirebaseFirestore.instance` çağrılarını repository'lere taşıma | Öneri | Neon önerisi: #005a sonrası |
 | #006 | P2 | P2.1 Tarif → Liste köprüsü (seçmeli ekleme + deduplication) | Öneri | Bekliyor |
@@ -40,6 +41,7 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | #003 | TESLİM | #003 revizyonlarla uygulandı; analyze 0 hata, flutter test 4/4 yeşil | KABUL EDİLDİ |
 | #004 | DANIŞMA | P1.1 auth-duyarlı state + serverTimestamp + login_screen temizliği planı | REVİZYONLU ONAY: `currentCommunityIdProvider` `String?` + `.select(uid)`; oturumsuzken `todoStreamProvider` boş liste; `ThemeNotifier(String? uid)` + `mounted` koruması; `UserNotifier(User?)` + `full_name` + `mounted`; `TodoItem` saf kalır, timestamp `TodoService.addTodo` içinde; `auth_screen` mounted + dispose; 6 Firebase'siz test |
 | #004 | TESLİM | #004 revizyonlarla uygulandı; dokunulan dosyalarda analyze 0 sorun, flutter test 10/10 yeşil | KABUL EDİLDİ. Sıradaki iş önerisi: #005'i #005a (rules+indexes) ve #005b (repository) olarak ikiye bölmek; #002b mikro adımı kullanıcı onayına göre öne alınabilir; push kesinlikle kullanıcı onayına bağlı |
+| #005 | DANIŞMA | Kullanıcının push onayı + sıradaki iş kararı + maliyet raporu talebi | REVİZYONLU ONAY: Push ONAY (işler bitince tek push); hibrit sıra #002b → #005a → docs/COST_REPORT.md; #005a için Faz-1 uyumlu kurallar + Faz-2 sözleşme, 3 index, firebase.json, docs/FIRESTORE_SCHEMA.md; maliyet raporu 7 sütun / 10 karar satırı |
 
 ## Firestore Bileşik Index Notları (#002)
 

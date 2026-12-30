@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -98,20 +99,69 @@ void onStart(ServiceInstance service) async {
 
   await localNotifications.initialize(initializationSettings);
 
-  final myUid = FirebaseAuth.instance.currentUser?.uid;
-  if (myUid == null) {
-    debugPrint('Arka plan servisi: oturum yok, takip başlatılmadı.');
-    return;
+  var sessionEpoch = 0;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? activitySub;
+  StreamSubscription<Position>? positionSub;
+
+  Future<void> stopTracking() async {
+    sessionEpoch++;
+    await activitySub?.cancel();
+    activitySub = null;
+    await positionSub?.cancel();
+    positionSub = null;
   }
 
-  await _listenActivityLogs(localNotifications, myUid);
-  _listenNearbyMarkets(localNotifications, myUid);
+  Future<void> applyAuthUser(User? user) async {
+    await stopTracking();
+    final epoch = sessionEpoch;
+
+    if (user == null) {
+      debugPrint('Arka plan servisi: oturum yok, takip durduruldu.');
+      return;
+    }
+
+    final activity = await _listenActivityLogs(
+      localNotifications,
+      user.uid,
+      isStale: () => epoch != sessionEpoch,
+    );
+    if (epoch != sessionEpoch) {
+      await activity?.cancel();
+      return;
+    }
+    activitySub = activity;
+
+    final positions = _listenNearbyMarkets(
+      localNotifications,
+      user.uid,
+      isStale: () => epoch != sessionEpoch,
+    );
+    if (epoch != sessionEpoch) {
+      await positions.cancel();
+      return;
+    }
+    positionSub = positions;
+  }
+
+  FirebaseAuth.instance
+      .authStateChanges()
+      .distinct((previous, next) => previous?.uid == next?.uid)
+      .listen((user) {
+    unawaited(applyAuthUser(user));
+  });
+
+  service.on('stopService').listen((event) async {
+    await stopTracking();
+    await service.stopSelf();
+  });
 }
 
-Future<void> _listenActivityLogs(
+Future<StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?>
+    _listenActivityLogs(
   FlutterLocalNotificationsPlugin localNotifications,
-  String myUid,
-) async {
+  String myUid, {
+  required bool Function() isStale,
+}) async {
   List<String> groupIds;
 
   try {
@@ -120,27 +170,32 @@ Future<void> _listenActivityLogs(
         .where('user_id', isEqualTo: myUid)
         .get();
 
+    if (isStale()) return null;
+
     groupIds = membershipSnapshot.docs
         .map((doc) => doc.data()['community_id'])
         .whereType<String>()
         .toSet()
+        // whereIn en fazla 30 değer kabul eder; tek listener ilk 30 grubu dinler.
         .take(_firestoreWhereInLimit)
         .toList();
   } catch (e) {
     debugPrint('Arka plan servisi: topluluklar alınamadı: $e');
-    return;
+    return null;
   }
+
+  if (isStale()) return null;
 
   // activity_logs yalnızca grup listeleri için yazılır; grup yoksa
   // whereIn: [] sorgusu Firestore'da hata verir, listener açılmaz.
   if (groupIds.isEmpty) {
     debugPrint('Arka plan servisi: kullanıcı hiçbir grupta değil.');
-    return;
+    return null;
   }
 
   String? lastProcessedLogId;
 
-  FirebaseFirestore.instance
+  return FirebaseFirestore.instance
       .collection('activity_logs')
       .where('community_id', whereIn: groupIds)
       .orderBy('timestamp', descending: true)
@@ -148,6 +203,7 @@ Future<void> _listenActivityLogs(
       .snapshots()
       .listen(
     (snapshot) async {
+      if (isStale()) return;
       if (snapshot.docs.isEmpty) return;
 
       final doc = snapshot.docs.first;
@@ -189,10 +245,11 @@ Future<void> _listenActivityLogs(
   );
 }
 
-void _listenNearbyMarkets(
+StreamSubscription<Position> _listenNearbyMarkets(
   FlutterLocalNotificationsPlugin localNotifications,
-  String myUid,
-) {
+  String myUid, {
+  required bool Function() isStale,
+}) {
   final List<_Market> cachedMarkets = [];
   DateTime? marketsFetchedAt;
   final Map<String, DateTime> lastNotifiedByMarket = {};
@@ -208,6 +265,8 @@ void _listenNearbyMarkets(
     try {
       final marketDocs =
           await FirebaseFirestore.instance.collection('markets').get();
+      if (isStale()) return const <_Market>[];
+
       final parsed = <_Market>[];
 
       for (final doc in marketDocs.docs) {
@@ -244,6 +303,8 @@ void _listenNearbyMarkets(
           .where('user_id', isEqualTo: myUid)
           .get();
 
+      if (isStale()) return const <String>[];
+
       for (final doc in snapshot.docs) {
         final id = doc.data()['community_id'];
         if (id is String && id.isNotEmpty) ids.add(id);
@@ -252,7 +313,7 @@ void _listenNearbyMarkets(
       debugPrint('Arka plan servisi: topluluklar yenilenemedi: $e');
     }
 
-    return ids.take(_firestoreWhereInLimit).toList();
+    return ids.toList();
   }
 
   Future<bool> hasMissingMarketItems(List<String> communityIds) async {
@@ -271,6 +332,7 @@ void _listenNearbyMarkets(
           .limit(1)
           .get();
 
+      if (isStale()) return false;
       if (snapshot.docs.isNotEmpty) return true;
     }
 
@@ -282,12 +344,14 @@ void _listenNearbyMarkets(
     distanceFilter: _locationDistanceFilterMeters,
   );
 
-  Geolocator.getPositionStream(locationSettings: locationSettings).listen(
+  return Geolocator.getPositionStream(locationSettings: locationSettings).listen(
     (position) async {
+      if (isStale()) return;
       try {
         // Önce bellek içi cache ile mesafe hesaplanır: market yakınında
         // değilken Firestore'a hiç okuma yapılmaz.
         final markets = await loadMarkets();
+        if (isStale()) return;
         if (markets.isEmpty) return;
 
         double minDistance = double.infinity;
@@ -318,7 +382,9 @@ void _listenNearbyMarkets(
         }
 
         final communityIds = await loadCommunityIds();
+        if (isStale()) return;
         if (!await hasMissingMarketItems(communityIds)) return;
+        if (isStale()) return;
 
         const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
           'market_alert_channel',
