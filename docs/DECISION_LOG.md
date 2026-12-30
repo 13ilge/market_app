@@ -13,6 +13,7 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | ADR-004 | 2026-12-30 | Test için `authStateChangesProvider` + `ThemeNotifier(autoLoad: false)` kancası (constructor parametresi yerine Riverpod) | Neon | REVİZYONLU ONAY | `themeProvider` Firebase'siz testte `no-app` hatası veriyordu; Riverpod yaklaşımı #004'e hazırlık sağlar | Uygulandı, KABUL EDİLDİ |
 | ADR-005 | 2026-12-30 | Auth-duyarlı provider yaşam döngüsü, `StateProvider<String?>` topluluk ID, saf `TodoItem` modeli (timestamp yazım noktasında) | Neon | REVİZYONLU ONAY | Oturumsuzken Firestore sorgusu/sızıntısı engellenir; model Firestore'dan bağımsız kalır; kullanıcı değişiminde state sıfırlanır | Uygulandı, KABUL EDİLDİ |
 | ADR-006 | 2026-12-30 | #002b arka plan servisi oturum yaşam döngüsü: `authStateChanges` + `sessionEpoch` + abonelik iptali; `loadCommunityIds` `take(30)` sadeleştirmesi | Neon | REVİZYONLU ONAY (hibrit sıra: #002b → #005a) | Kullanıcı sonradan giriş yaptığında takip otomatik başlar; hesap değişiminde eski kullanıcı verisi sızmaz; >30 grupta `items` sorgusu gerçekten parçalanır | Uygulandı |
+| ADR-007 | 2026-12-30 | #005a Faz-1 uyumlu (non-breaking) Firestore kuralları + Faz-2 (#005b) hedef sözleşmesi; 3 bileşik index, `firebase.json`, `docs/FIRESTORE_SCHEMA.md` | Neon | REVİZYONLU ONAY | Mevcut rastgele ID'li `community_members` ve `join_code` sorgusu nedeniyle katı kurallar bugün uygulamayı kırar; Faz-1 kritik açıkları kapatır, Faz-2 repository geçişiyle gelir | Uygulandı (teslim) |
 
 ## Aktif Görevler
 
@@ -23,7 +24,7 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | #003 | P0 | Kırık testlerin yeşile dönmesi + `MarketApp` için Firebase-bağımsız test kancası | KABUL EDİLDİ | Revizyonlu onay: Riverpod `authStateChangesProvider` + `ThemeNotifier(autoLoad: false)` + 4 widget testi; Neon kabul etti |
 | #004 | P1 | P1.1 Auth-duyarlı state (`themeProvider`, `userProvider`, `currentCommunityIdProvider`) + `FieldValue.serverTimestamp()` + `login_screen.dart` temizliği | KABUL EDİLDİ | Revizyonlu onay uygulandı: `String?` topluluk ID, `uid` tabanlı notifier'lar, saf `TodoItem`, `login_screen` silindi, 6 yeni test; Neon kabul etti |
 | #002b | P1 | `background_service.dart` oturum yaşam döngüsü (`onStart` erken dönüş) + `loadCommunityIds` `take(30)` sadeleştirmesi | UYGULANDI (TESLİM) | Neon: #005 hibrit planı kapsamında önce bu adım |
-| #005a | P1 | Firestore Güvenlik ve Şema Sözleşmesi: koleksiyon/sorgu envanteri + `firestore.rules` + `firestore.indexes.json` | Öneri | Neon önerisi: öncelikli ilk adım |
+| #005a | P1 | Firestore Güvenlik ve Şema Sözleşmesi: koleksiyon/sorgu envanteri + `firestore.rules` + `firestore.indexes.json` + `firebase.json` + `docs/FIRESTORE_SCHEMA.md` | UYGULANDI (TESLİM) | Neon: hibrit plan kapsamında #002b sonrası |
 | #005b | P1 | Repository katmanı: UI'dan doğrudan `FirebaseFirestore.instance` çağrılarını repository'lere taşıma | Öneri | Neon önerisi: #005a sonrası |
 | #006 | P2 | P2.1 Tarif → Liste köprüsü (seçmeli ekleme + deduplication) | Öneri | Bekliyor |
 | #007 | P2 | P2.2 Etkileşimli market haritası (BottomSheet) | Öneri | Bekliyor |
@@ -108,6 +109,18 @@ konum sorgusu `try/catch` içinde loglanır (servis çökmez, sorgu sonucu boş 
   `TodoService.addTodo` içinde `FieldValue.serverTimestamp()` ile eklenir.
 - `user_provider.dart`: `full_name` alanı okunur, oturumsuzken sonsuz loading
   düzeltildi, `mounted` kontrolleri eklendi.
+
+### 2026-12-30, #002b ve #005a sonrası
+
+- `#002b` (`background_service.dart`): `flutter analyze` 0 sorun; `flutter test`
+  10/10 yeşil. Oturum yaşam döngüsü `authStateChanges().distinct(uid)` +
+  `sessionEpoch` + abonelik iptali ile yenilendi; `stopService` temiz kapanış;
+  `loadCommunityIds` üzerindeki `take(30)` kaldırıldı, `activity_logs` listener'ı
+  30 sınırını koruyor.
+- `#005a`: `firestore.rules`, `firestore.indexes.json`, `firebase.json`,
+  `docs/FIRESTORE_SCHEMA.md`, `tools/firestore_rules_smoke.py` eklendi.
+  JSON dosyaları geçerli; Firestore Emulator smoke testi **20/20 geçti** (JDK 21).
+  Kural deploy'u kullanıcıya aittir; `.firebaserc` yoktur.
 
 ## #005a / #005b İçin Teknik Notlar (Neon, #004 sonrası)
 
