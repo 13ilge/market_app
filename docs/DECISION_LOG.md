@@ -17,7 +17,8 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | ADR-008 | 2026-12-30 | #005 kapanış düzeltmeleri: `isValidUserProfile` null alan kabulü + smoke 21. senaryo; `applyAuthUser` epoch'un await öncesi sabitlenmesi + `authSub` iptali | Neon | KOŞULLU KABUL sonrası zorunlu mini düzeltme | `profile_screen` `name: null` yazabildiği için kural deploy'da fotoğraf yüklemeyi kırardı; art arda auth geçişinde eski oturum listener'ı sızabilirdi | Uygulandı, push edildi |
 | ADR-009 | 2026-12-30 | #005b-1 Repository katmanı (features + providers, services hariç), Riverpod `StreamProvider.autoDispose(.family)`, `userProvider` canlı akış + `photoBytes`, `_deleteCommunity` sırası (`items → community_members → communities`), `AuthScreen` `FirebaseException` | Neon | REVİZYONLU ONAY | UI/provider'lardan doğrudan Firestore erişimi kalkar; test edilebilirlik artar; topluluk silme yarıda kalırsa yetim belge riski azalır; `userProvider` tek canlı veri kaynağı olur | Uygulandı, KABUL EDİLDİ |
 | ADR-010 | 2026-12-30 | #005b-2 Faz-2 katı kurallar: deterministik `community_members/{cid}_{uid}`, `join_codes/{code}`, `exists()` üyelik izolasyonu, atomik `WriteBatch` topluluk kurulumu, silme sırası `items → join_codes → members (kurucu sonda) → communities`, `migrate_faz2.py` backfill + cutover planı, `background_service` `whereIn <= 10` | Neon | REVİZYONLU ONAY | Faz-1'deki oturumlu geniş okuma ve `join_code` tarama açığı kapanır; veri göçü idempotent script ve emülatör testleriyle güvenceye alınır; cutover breaking olduğu için sırası dokümante edilir | Uygulandı, KABUL EDİLDİ |
-| ADR-011 | 2026-12-30 | #005b-3 Profil fotoğrafı `photo_64` → Storage `profile_photos/{uid}/avatar.jpg` + `storage.rules` + `photoUrl` tek kaynak; lazy client migration (tek deneme guard, `photoUrl` varsa yalnızca temizleme); Firestore `users` yeni `photo_64` yazımı kapalı + `photoUrl` `^https?://` | Neon | REVİZYONLU ONAY | Firestore 1 MB limiti/Base64 şişkinliği biter; fotoğraf sahip-only Storage kurallarıyla korunur; legacy alan bozulmadan temizlenebilir; sabit yol token yenilemesi ve yetim dosya birikmemesi sağlar | Uygulandı (teslim) |
+| ADR-011 | 2026-12-30 | #005b-3 Profil fotoğrafı `photo_64` → Storage `profile_photos/{uid}/avatar.jpg` + `storage.rules` + `photoUrl` tek kaynak; lazy client migration (tek deneme guard, `photoUrl` varsa yalnızca temizleme); Firestore `users` yeni `photo_64` yazımı kapalı + `photoUrl` `^https?://` | Neon | REVİZYONLU ONAY | Firestore 1 MB limiti/Base64 şişkinliği biter; fotoğraf sahip-only Storage kurallarıyla korunur; legacy alan bozulmadan temizlenebilir; sabit yol token yenilemesi ve yetim dosya birikmemesi sağlar | Uygulandı, KABUL EDİLDİ |
+| ADR-012 | 2026-12-30 | #006 Tarif → Liste köprüsü: inline seçmeli malzemeler (`_deselectedKeys` ile seçim korunur), Türkçe-duyarlı normalize + aktif (`isDone == false`) listede dedup, `TodoService.addMissingIngredients` (tek `getUser`, `{added, skipped, failed}`, ilk hatada kesme), manuel `addTodo` değişmedi | Neon | REVİZYONLU ONAY | Kullanıcı seçerek ekler, listede olanlar otomatik pasifleşir; eşzamanlı kullanıcı yarışında tam atomik dedup bilinçli feragat (best-effort istemci) | Uygulandı (teslim) |
 
 ## Aktif Görevler
 
@@ -27,13 +28,13 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | #002 | P0 | P0.1 `main.dart` seed ayrımı + P0.2 `background_service.dart` düzeltmesi | KABUL EDİLDİ | Koşullu onay + revizyonlar uygulandı; Neon kabul etti |
 | #003 | P0 | Kırık testlerin yeşile dönmesi + `MarketApp` için Firebase-bağımsız test kancası | KABUL EDİLDİ | Revizyonlu onay: Riverpod `authStateChangesProvider` + `ThemeNotifier(autoLoad: false)` + 4 widget testi; Neon kabul etti |
 | #004 | P1 | P1.1 Auth-duyarlı state (`themeProvider`, `userProvider`, `currentCommunityIdProvider`) + `FieldValue.serverTimestamp()` + `login_screen.dart` temizliği | KABUL EDİLDİ | Revizyonlu onay uygulandı: `String?` topluluk ID, `uid` tabanlı notifier'lar, saf `TodoItem`, `login_screen` silindi, 6 yeni test; Neon kabul etti |
-| #002b | P1 | `background_service.dart` oturum yaşam döngüsü (`onStart` erken dönüş) + `loadCommunityIds` `take(30)` sadeleştirmesi | UYGULANDI (TESLİM) | Neon: #005 hibrit planı kapsamında önce bu adım |
+| #002b | P1 | `background_service.dart` oturum yaşam döngüsü (`onStart` erken dönüş) + `loadCommunityIds` `take(30)` sadeleştirmesi | KABUL EDİLDİ | Neon: #005 hibrit planı kapsamında; kapanış düzeltmesi ve #004 teslimiyle kabul |
 | #005a | P1 | Firestore Güvenlik ve Şema Sözleşmesi: koleksiyon/sorgu envanteri + `firestore.rules` + `firestore.indexes.json` + `firebase.json` + `docs/FIRESTORE_SCHEMA.md` + `tools/firestore_rules_smoke.py` | KABUL EDİLDİ | Neon: hibrit plan kapsamında #002b sonrası; emülatör smoke testi sonunda 21/21 |
 | #005 | P1 | Karar maliyeti raporu (`docs/COST_REPORT.md`, 10 karar satırı) + push + `[TESLIM #005]` | KAPATILDI | Neon: 7 sütunlu tablo + borç özeti + #005b önerisi; teslim koşullu kabul, mini düzeltme tamamlandı |
-| #005b-1 | P1 | Repository katmanı (`lib/repositories/`), provider'lar + ekranların Firestore'dan arındırılması, `userProvider` hizalaması, `_deleteCommunity` silme sırası, `AuthScreen` `FirebaseException` | UYGULANDI (TESLİM) | Neon revizyonlu onay: `StreamProvider.autoDispose(.family)`, lazy Firestore, dokunulan dosyalarda 0 analyze sorunu |
-| #005b-2 | P1 | Faz-2 şema & katı kurallar: `community_members/{communityId}_{uid}`, `join_codes/{code}` + backfill, `exists()` kuralları, geçici `!exists` dalının kaldırılması, `background_service` `whereIn <= 10` | UYGULANDI (TESLİM) | Neon revizyonlu onay: atomik batch, join_code alanı, join_codes getAfter kuralları, 10 lookup sınırı, `migrate_faz2.py` (dry-run/apply/idempotent), emülatör testleri |
-| #005b-3 | P1 | `photo_64` → Firebase Storage + `storage.rules` + `photoUrl` tekilleştirmesi + lazy migration + `users` yeni `photo_64` kilidi | UYGULANDI (TESLİM) | Neon revizyonlu onay: sabit avatar yolu, create/update ayrı storage kuralları, lazy migration tetikleyicisi Firestore alanları, `photoUrl` http(s) doğrulaması, emülatör smoke |
-| #006 | P2 | P2.1 Tarif → Liste köprüsü (seçmeli ekleme + deduplication) | Öneri | Bekliyor |
+| #005b-1 | P1 | Repository katmanı (`lib/repositories/`), provider'lar + ekranların Firestore'dan arındırılması, `userProvider` hizalaması, `_deleteCommunity` silme sırası, `AuthScreen` `FirebaseException` | KABUL EDİLDİ | Neon revizyonlu onay: `StreamProvider.autoDispose(.family)`, lazy Firestore, dokunulan dosyalarda 0 analyze sorunu |
+| #005b-2 | P1 | Faz-2 şema & katı kurallar: `community_members/{communityId}_{uid}`, `join_codes/{code}` + backfill, `exists()` kuralları, geçici `!exists` dalının kaldırılması, `background_service` `whereIn <= 10` | KABUL EDİLDİ | Neon revizyonlu onay: atomik batch, join_code alanı, join_codes getAfter kuralları, 10 lookup sınırı, `migrate_faz2.py` (dry-run/apply/idempotent), emülatör testleri |
+| #005b-3 | P1 | `photo_64` → Firebase Storage + `storage.rules` + `photoUrl` tekilleştirmesi + lazy migration + `users` yeni `photo_64` kilidi | KABUL EDİLDİ | Neon revizyonlu onay: sabit avatar yolu, create/update ayrı storage kuralları, lazy migration tetikleyicisi Firestore alanları, `photoUrl` http(s) doğrulaması, emülatör smoke |
+| #006 | P2 | P2.1 Tarif → Liste köprüsü (seçmeli ekleme + deduplication) | UYGULANDI (TESLİM) | Neon revizyonlu onay: inline CheckboxListTile, `_deselectedKeys`, Türkçe-duyarlı folding, aktif liste dedup, tek `getUser`, `{added, skipped, failed}` |
 | #007 | P2 | P2.2 Etkileşimli market haritası (BottomSheet) | Öneri | Bekliyor |
 | #008 | P2 | P2.3 Gelişmiş liste UX (kategori, miktar, bütçe, sık alınanlar) | Öneri | Bekliyor |
 
@@ -57,7 +58,9 @@ görevleri ve danışma geçmişini tutar. Biçim: [`NEON_PROTOCOL.md`](NEON_PRO
 | #007 | DANIŞMA | #005b-2 Faz-2 şema/kurallar, backfill scripti ve `whereIn <= 10` planı | REVİZYONLU ONAY: `memberDocId` tek helper + `leaveCommunity` direct delete; atomik WriteBatch; `findCommunityByJoinCode` 6 hane regex + join_codes okuma; joinCommunity `join_code` alanı; delete sırası items→join_codes→members(kurucu sonda)→communities; join_codes `getAfter` kuralları; `isCommunityCreator` yalnızca communities/members okuma-silme; items/activity_logs tek `exists()`; `migrate_faz2.py` dry-run/apply, sayfalama, çakışma uyarısı, önce yaz sonra sil; 76 senaryo + migration/`runQuery` testleri |
 | #007 | TESLİM | #005b-2 uygulandı; analyze 0 hata, test 19/19, rules smoke 76/76, migration smoke 46/46 | KABUL EDİLDİ |
 | #008 | DANIŞMA | #005b-3 photo_64 -> Storage + storage.rules + photoUrl tekilleştirmesi + lazy migration planı | REVİZYONLU ONAY: sabit `profile_photos/{uid}/avatar.jpg`; `storage.rules` create/update+delete ayrı, sahip-only, 2 MB, jpeg/png/webp; Firestore users `photo_64` yeni yazımı kapalı, legacy silme/diğer alan güncellemeleri açık, `photoUrl` `^https?://`; lazy migration tetikleyicisi Firestore `profile.photoUrl`/`photo64`, tek deneme guard; `photoBytes` yalnızca legacy fallback; emülatör storage smoke |
-| #008 | TESLİM | #005b-3 uygulandı; analyze 0 hata, test 23/23, firestore smoke 81/81, storage smoke 14/14, migration smoke 46/46 | (rapor gönderildi; push yapılmadı) |
+| #008 | TESLİM | #005b-3 uygulandı; analyze 0 hata, test 23/23, firestore smoke 81/81, storage smoke 14/14, migration smoke 46/46 | KABUL EDİLDİ; kullanıcı onayıyla #005b-1/2/3 push edildi |
+| #009 | DANIŞMA | #006 Tarif → Liste köprüsü planı (seçmeli checkbox, dedup, service sonucu, testler) | REVİZYONLU ONAY: inline CheckboxListTile + `_deselectedKeys`; eksikler seçili; yalnızca `isDone == false` aktif dedup; Türkçe-duyarlı normalize + boşluk sıkıştırma; `valueOrNull` yoksa `watchItems.first.timeout(5s)` ve hata fırlatma; manuel `addTodo` değişmez; tek `getUser`; `{added, skipped, failed}` ilk hatada kesme; testler + push onayı |
+| #009 | TESLİM | #006 uygulandı; analyze 0 hata, test 38/38 yeşil, commit push edildi | (rapor gönderildi) |
 
 ## Firestore Bileşik Index Notları (#002)
 
@@ -222,6 +225,32 @@ konum sorgusu `try/catch` içinde loglanır (servis çökmez, sorgu sonucu boş 
   `COST_REPORT.md` (§5), `DECISION_LOG.md` güncellendi. Deploy/push yapılmadı;
   gerçek cihaz/Storage runtime doğrulaması yok; pasif hesapların legacy `photo_64`
   alanı lazy migration kapsamı dışında kalır (doküman notu).
+
+### 2026-12-30, #006 sonrası
+
+- `lib/utils/ingredient_matcher.dart`: Türkçe-duyarlı `normalize` (trim + çoklu
+  boşluk sıkıştırma + İ/I/ı/i ve combining dot → `i` + lowercase) ve
+  `uniqueIngredients` (boşları at, normalize tekrarları çıkar, ilk orijinali koru).
+- `lib/providers/todo_provider.dart`: `AddIngredientsResult {added, skipped, failed}`;
+  `TodoService._resolveCurrentUser` (authStateChangesProvider değeri → güvenli
+  FirebaseAuth fallback), `_resolveUserName` (döngüden önce bir kez), ortak
+  `_writeTodoItem`; `addMissingIngredients` önce `todoStreamProvider.valueOrNull`,
+  yoksa `watchItems(communityId).first.timeout(5 sn)`, hata/timeout'ta yazmadan
+  fırlatır; yalnızca `isDone == false` aktif listede olmayanları ekler; ilk yazım
+  hatasında kesip kalanları `failed` sayar; oturum yoksa `StateError`. Manuel
+  `addTodo` davranışı korunur (sadece oturum yoksa artık `StateError`).
+- `lib/features/recipes/recipes_screen.dart`: `_RecipeCard` (ConsumerStatefulWidget)
+  inline `CheckboxListTile`; `_deselectedKeys` seçim state'i; aktif listedekiler
+  "Listede var" + disabled; tamamlanmış ürünler seçilebilir; eksikler varsayılan
+  seçili; "Tümünü seç / Temizle" (eksik ≥ 2); buton etiketleri `(N)`, `(0)` pasif,
+  `"Tüm malzemeler listede"`, `"Liste bilgisi alınamadı"`; `todoStreamProvider`
+  `AsyncError` uyarısı + kilit; `isAdding` progress/çift tık kilidi; `SnackBar`
+  tam/kısmi hata/hata mesajları; tüm await sonrası `if (!mounted) return`.
+- Testler: `test/ingredient_matcher_test.dart`, `test/todo_service_test.dart`,
+  `test/recipes_screen_test.dart` eklendi. Toplam `flutter test` **38/38 yeşil**.
+- `flutter analyze lib test`: **0 hata**, 2 uyarı (dokunulmayan `todo_list_view.dart`).
+- `COST_REPORT.md` §6 (#006 karar satırı), `DECISION_LOG.md` (`#002b` ve
+  `#005b-1/2/3` KABUL EDİLDİ, ADR-012, #009) güncellendi. Tek commit + push.
 
 ## #005a / #005b İçin Teknik Notlar (Neon, #004 sonrası)
 
