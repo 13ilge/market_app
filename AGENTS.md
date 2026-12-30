@@ -63,7 +63,9 @@ Neon, Antigravity CLI (`agy`) üzerinden `antigravity-neon` skill'i ile çağrı
 Print modu tek turludur; her çağrı bağımsızdır ve tüm bağlamı içermelidir.
 
 ```powershell
-# Uzun/karmaşık prompt'ları dosyaya yazıp stdin'den ver (PowerShell tırnak sorunlarını önler)
+# Uzun/karmaşık prompt'ları dosyaya yazıp stdin'den ver (PowerShell tırnak ve UTF-8 sorunlarını önler)
+$OutputEncoding = [System.Text.UTF8Encoding]::new()
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
 Get-Content -Raw -Encoding UTF8 'C:\Users\ev\AppData\Local\Temp\opencode\neon_prompt.txt' |
   agy --model gemini-4-neon-high --output-format text
 ```

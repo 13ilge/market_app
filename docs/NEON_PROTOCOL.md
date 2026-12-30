@@ -49,6 +49,9 @@ Sonraki Adım Önerisi: (sıradaki görev veya yeni fikir talebi)
 ```powershell
 # 1) Prompt'u UTF-8 dosyaya yaz (çok satırlı, tırnak içeren metinler için güvenli)
 # 2) stdin üzerinden gönder; tam cevabı al
+# Türkçe karakterlerin bozulmaması için pipe kodlamasını UTF-8 yap:
+$OutputEncoding = [System.Text.UTF8Encoding]::new()
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
 Get-Content -Raw -Encoding UTF8 'C:\Users\ev\AppData\Local\Temp\opencode\neon_prompt.txt' |
   agy --model gemini-4-neon-high --output-format text 2>&1
 ```
